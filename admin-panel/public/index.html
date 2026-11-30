@@ -1555,24 +1555,71 @@ function refreshCurrentTab() {
   toast('Đã làm mới dữ liệu!');
 }
 
+const FALLBACK_TASK_NAMES = [
+  'Nhiệm vụ chào làng', 'Kiến thức', 'Lần đầu dùng kiếm', 'Diệt sên trừ cóc', 'Vật liệu tạo giáp',
+  'Hái thuốc cứu người', 'Khám phá xa làng', 'Bài học vào trường', 'Tìm hiểu 3 trường', 'Gia tăng sức mạnh',
+  'Bài học đầu tiên', 'Bạn hữu tâm giao', 'Nâng cấp trang bị', 'Thách đấu', 'Thu thập nguyên liệu',
+  'Truyền tải tin tức', 'Rèn luyện thể lực', 'Đưa Jaian trở về', 'Tìm nguyên liệu làm thuốc', 'Lấy nước hang sâu',
+  'Tìm lại cây rìu', 'Vượt qua thử thách', 'Thu thập chìa khóa', 'Truy tìm địa đồ', 'Truy tìm báu vật',
+  'Rèn luyện', 'Thu thập tinh thể băng', 'Thu thập xác dơi lửa', 'Kiên trì diệt ác', 'Giết tinh anh',
+  'Tuần hoàn', 'Dự trữ lương thực', 'Rèn luyện ý chí', 'Diệt ma', 'Hái nấm',
+  'Giúp đỡ dân làng', 'Thu thập oán hồn', 'Thử thách của Guriin', 'Thắp sáng bản làng', 'Hoạt động hàng ngày',
+  'Thử tài may mắn', 'Chiến trường', 'Bất khả thi'
+];
+
+function populateTaskSelect() {
+  const sel = document.getElementById('pmTaskId');
+  if (!sel) return;
+  if (!ALL_TASKS || ALL_TASKS.length === 0) {
+    ALL_TASKS = FALLBACK_TASK_NAMES.map((name, idx) => ({
+      taskId: idx,
+      id: idx,
+      name: name,
+      subs: [{ index: 0, name: 'Bước 0', maxCount: 1 }]
+    }));
+  }
+  sel.innerHTML = ALL_TASKS.map(t => `<option value="${t.taskId}">NV #${t.taskId}: ${esc(t.name)}</option>`).join('');
+}
+
 async function initMetadata() {
   try {
-    const [tasksRes, mapsRes] = await Promise.all([api('tasks'), api('maps')]);
-    ALL_TASKS = tasksRes.tasks || [];
-    ALL_MAPS = mapsRes.maps || [];
+    const [tasksRes, mapsRes] = await Promise.all([
+      api('tasks').catch(() => ({ ok: false, tasks: [] })),
+      api('maps').catch(() => ({ ok: false, maps: [] }))
+    ]);
+    const rawTasks = Array.isArray(tasksRes) ? tasksRes : (tasksRes.tasks || []);
+    if (rawTasks && rawTasks.length > 0) {
+      ALL_TASKS = rawTasks.map(t => {
+        const tid = (t.taskId !== undefined) ? Number(t.taskId) : Number(t.id || 0);
+        let subs = t.subs || [];
+        if (subs.length > 0 && typeof subs[0] === 'string') {
+          subs = subs.map((s, idx) => ({ index: idx, name: s, maxCount: 1 }));
+        }
+        return { taskId: tid, id: tid, name: t.name || ('Nhiệm vụ #' + tid), detail: t.detail, subs };
+      });
+    }
+
+    const rawMaps = Array.isArray(mapsRes) ? mapsRes : (mapsRes.maps || []);
+    if (rawMaps && rawMaps.length > 0) {
+      ALL_MAPS = rawMaps.map(m => ({ id: Number(m.id), name: m.name || ('Map #' + m.id) }));
+    }
 
     const mapOptsAuto = '<option value="-1">🗺️ Tự động phân bổ Làng / Trường / Bãi train</option>' +
       ALL_MAPS.map(m => `<option value="${m.id}">[${m.id}] ${esc(m.name)}</option>`).join('');
-    document.getElementById('botMapId').innerHTML = mapOptsAuto;
-    document.getElementById('bjMapId').innerHTML = mapOptsAuto;
+    const botMapEl = document.getElementById('botMapId');
+    if (botMapEl) botMapEl.innerHTML = mapOptsAuto;
+    const bjMapEl = document.getElementById('bjMapId');
+    if (bjMapEl) bjMapEl.innerHTML = mapOptsAuto;
 
-    document.getElementById('pmTeleportMap').innerHTML =
-      ALL_MAPS.map(m => `<option value="${m.id}">[${m.id}] ${esc(m.name)}</option>`).join('');
+    const pmTeleport = document.getElementById('pmTeleportMap');
+    if (pmTeleport) {
+      pmTeleport.innerHTML = ALL_MAPS.map(m => `<option value="${m.id}">[${m.id}] ${esc(m.name)}</option>`).join('');
+    }
 
-    document.getElementById('pmTaskId').innerHTML =
-      ALL_TASKS.map(t => `<option value="${t.taskId}">NV #${t.taskId}: ${esc(t.name)}</option>`).join('');
+    populateTaskSelect();
   } catch (e) {
-    console.error(e);
+    console.error('initMetadata err:', e);
+    populateTaskSelect();
   }
 }
 
@@ -1696,10 +1743,14 @@ async function openPlayer(id) {
     document.getElementById('pmAddLuong').value = 0;
 
     // Task fields
+    populateTaskSelect();
     const taskSel = document.getElementById('pmTaskId');
-    taskSel.value = String(p.taskId || 0);
-    onTaskSelectChange(p.taskIndex || 0, p.taskCount || 0);
-    document.getElementById('pmTaskBadge').textContent = `NV #${p.taskId} • Bước ${p.taskIndex}`;
+    const curTaskId = (p.taskId != null) ? Number(p.taskId) : 0;
+    const curTaskIndex = (p.taskIndex != null) ? Number(p.taskIndex) : 0;
+    const curTaskCount = (p.taskCount != null) ? Number(p.taskCount) : 0;
+    taskSel.value = String(curTaskId);
+    onTaskSelectChange(curTaskIndex, curTaskCount);
+    document.getElementById('pmTaskBadge').textContent = `NV #${curTaskId} • Bước ${curTaskIndex}`;
 
     // Stats fields
     document.getElementById('pmLevel').value = p.level || 1;
@@ -1756,14 +1807,18 @@ function renderItemSlots(containerId, items) {
 
 function onTaskSelectChange(defaultIndex = 0, defaultCount = 0) {
   const tid = Number(document.getElementById('pmTaskId').value || 0);
-  const t = ALL_TASKS.find(x => x.taskId === tid);
+  const t = (ALL_TASKS || []).find(x => x.taskId === tid || x.id === tid);
   const idxSel = document.getElementById('pmTaskIndex');
-  const subs = (t && t.subs && t.subs.length) ? t.subs : [{ index: 0, name: 'Hoàn thành nhiệm vụ', maxCount: 1 }];
-  idxSel.innerHTML = subs.map(s =>
-    `<option value="${s.index}" data-max="${s.maxCount || 0}">Bước ${s.index}: ${esc(s.name)} (Chỉ tiêu: ${s.maxCount || 0})</option>`
-  ).join('');
-  idxSel.value = String(Math.min(defaultIndex, subs.length - 1));
-  document.getElementById('pmTaskCount').value = defaultCount;
+  let subs = (t && t.subs && t.subs.length) ? t.subs : [{ index: 0, name: 'Hoàn thành nhiệm vụ', maxCount: 1 }];
+  idxSel.innerHTML = subs.map((s, idx) => {
+    const sIdx = (typeof s === 'object' && s.index !== undefined) ? s.index : idx;
+    const sName = (typeof s === 'object') ? (s.name || 'Bước ' + sIdx) : String(s);
+    const sMax = (typeof s === 'object') ? (s.maxCount || 1) : 1;
+    return `<option value="${sIdx}" data-max="${sMax}">Bước ${sIdx}: ${esc(sName)} (Chỉ tiêu: ${sMax})</option>`;
+  }).join('');
+  const targetIdx = (defaultIndex !== undefined && defaultIndex !== null) ? Number(defaultIndex) : 0;
+  idxSel.value = String(Math.min(targetIdx, Math.max(0, subs.length - 1)));
+  document.getElementById('pmTaskCount').value = (defaultCount !== undefined && defaultCount !== null) ? defaultCount : 0;
 }
 
 function onTaskStepChange() {
@@ -1798,18 +1853,23 @@ async function applyPlayerMoney() {
 
 async function applyPlayerTask(action) {
   try {
+    const tId = Number(document.getElementById('pmTaskId').value || 0);
+    const tIdx = Number(document.getElementById('pmTaskIndex').value || 0);
+    const tCount = Number(document.getElementById('pmTaskCount').value || 0);
     const res = await api('player/task', 'POST', {
       id: CURRENT_PLAYER_ID,
       action,
-      taskId: Number(document.getElementById('pmTaskId').value || 0),
-      taskIndex: Number(document.getElementById('pmTaskIndex').value || 0),
-      taskCount: Number(document.getElementById('pmTaskCount').value || 0)
+      taskId: tId,
+      index: tIdx,
+      taskIndex: tIdx,
+      count: tCount,
+      taskCount: tCount
     });
-    toast(res.message || 'Đã cập nhật nhiệm vụ!');
+    toast(res.note || res.message || 'Đã cập nhật nhiệm vụ!');
     reloadCurrentPlayer();
     loadPlayers();
   } catch (e) {
-    toast(e.message, true);
+    toast('Lỗi cập nhật nhiệm vụ: ' + e.message, true);
   }
 }
 

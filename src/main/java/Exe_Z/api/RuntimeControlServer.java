@@ -59,6 +59,7 @@ import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
 import org.json.simple.parser.JSONParser;
+import Exe_Z.constants.SQLStatement;
 
 public final class RuntimeControlServer {
 
@@ -387,26 +388,72 @@ public final class RuntimeControlServer {
         return res;
     }
 
-    private static List<java.util.Map<String, Object>> buildTasksList() {
+    private static java.util.Map<String, Object> buildTasksList() {
         List<java.util.Map<String, Object>> list = new ArrayList<>();
-        if (Task.arrTaskTemplate != null) {
+        if (Task.arrTaskTemplate != null && !Task.arrTaskTemplate.isEmpty()) {
             for (TaskTemplate t : Task.arrTaskTemplate) {
                 java.util.Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", t.getTaskId());
+                int tid = t.getTaskId();
+                m.put("taskId", tid);
+                m.put("id", tid);
                 m.put("name", t.getName());
                 m.put("detail", t.getDetail());
-                List<String> subs = new ArrayList<>();
+                List<java.util.Map<String, Object>> subs = new ArrayList<>();
                 if (t.getSubNames() != null) {
-                    for (String s : t.getSubNames()) subs.add(s);
+                    for (int sIdx = 0; sIdx < t.getSubNames().length; sIdx++) {
+                        java.util.Map<String, Object> subMap = new LinkedHashMap<>();
+                        subMap.put("index", sIdx);
+                        subMap.put("name", t.getSubNames()[sIdx]);
+                        int maxC = 1;
+                        if (t.getCounts() != null && sIdx < t.getCounts().length) {
+                            maxC = t.getCounts()[sIdx];
+                        }
+                        subMap.put("maxCount", maxC);
+                        subs.add(subMap);
+                    }
                 }
                 m.put("subs", subs);
                 list.add(m);
             }
         }
-        return list;
+        if (list.isEmpty()) {
+            try (Connection conn = DbManager.getInstance().getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "SELECT taskId, name, detail, subNames, counts FROM task_template ORDER BY taskId");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int tid = rs.getInt("taskId");
+                    java.util.Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("taskId", tid);
+                    m.put("id", tid);
+                    m.put("name", rs.getString("name"));
+                    m.put("detail", rs.getString("detail"));
+                    List<java.util.Map<String, Object>> subs = new ArrayList<>();
+                    JSONArray subNames = parseJsonArr(rs.getString("subNames"));
+                    JSONArray counts = parseJsonArr(rs.getString("counts"));
+                    if (subNames != null) {
+                        for (int sIdx = 0; sIdx < subNames.size(); sIdx++) {
+                            java.util.Map<String, Object> subMap = new LinkedHashMap<>();
+                            subMap.put("index", sIdx);
+                            subMap.put("name", String.valueOf(subNames.get(sIdx)));
+                            int maxC = 1;
+                            if (counts != null && sIdx < counts.size()) {
+                                maxC = ((Number) counts.get(sIdx)).intValue();
+                            }
+                            subMap.put("maxCount", maxC);
+                            subs.add(subMap);
+                        }
+                    }
+                    m.put("subs", subs);
+                    list.add(m);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return java.util.Map.of("ok", true, "tasks", list, "total", list.size());
     }
 
-    private static List<java.util.Map<String, Object>> buildMapsList() {
+    private static java.util.Map<String, Object> buildMapsList() {
         List<java.util.Map<String, Object>> list = new ArrayList<>();
         List<TileMap> maps = MapManager.getInstance().getTileMaps();
         if (maps != null) {
@@ -417,7 +464,7 @@ public final class RuntimeControlServer {
                 list.add(m);
             }
         }
-        return list;
+        return java.util.Map.of("ok", true, "maps", list, "total", list.size());
     }
 
     private static java.util.Map<String, Object> buildPlayersList(java.util.Map<String, String> q) throws Exception {
@@ -667,8 +714,8 @@ public final class RuntimeControlServer {
         int id = intVal(b.get("id"), 0);
         String action = strVal(b.get("action"), "set");
         int taskId = intVal(b.get("taskId"), 0);
-        int index = intVal(b.get("index"), 0);
-        int count = intVal(b.get("count"), 0);
+        int index = intVal(b.get("index"), intVal(b.get("taskIndex"), 0));
+        int count = intVal(b.get("count"), intVal(b.get("taskCount"), 0));
 
         Char live = ServerManager.findCharById(id);
         if (live != null) {

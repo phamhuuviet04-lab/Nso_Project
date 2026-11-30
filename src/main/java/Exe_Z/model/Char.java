@@ -19011,6 +19011,9 @@ public class Char {
             kiemgo.options.add(new ItemOption(9, 10));
             addItemToBag(kiemgo);
         }));
+        menus.add(new Menu(CMDMenu.EXECUTE, "🔥 Menu Mod Siêu Cấp", () -> {
+            Exe_Z.admin.AdminService.getInstance().openUIMod(this);
+        }));
 
     }
 
