@@ -907,6 +907,23 @@ public final class RuntimeControlServer {
         }
     }
 
+    public static int calculateTotalPotentialForLevel(int level) {
+        if (level <= 1) return 0;
+        int pot = level * 10;
+        if (level >= 70) pot += (level - 70) * 10;
+        if (level >= 80) pot += (level - 80) * 10;
+        if (level >= 90) pot += (level - 90) * 10;
+        if (level >= 100) pot += (level - 100) * 10;
+        if (level >= 130) pot += (level - 130) * 10;
+        if (level >= 145) pot += (level - 145) * 10;
+        return pot;
+    }
+
+    public static int calculateTotalSkillPointForLevel(int level, int classId) {
+        if (classId <= 0 || level < 10) return 0;
+        return level - 9;
+    }
+
     @SuppressWarnings("unchecked")
     private static Object handlePlayerStats(JSONObject b) throws Exception {
         int id = intVal(b.get("id"), 0);
@@ -949,18 +966,43 @@ public final class RuntimeControlServer {
         long exp = (level >= 1 && level <= 130) ? NinjaUtils.getExpFromLevel(level) : -1;
 
         if (live != null) {
+            boolean levelChanged = (level >= 1 && level <= 130 && level != live.level);
             if (classId >= 0 && classId <= 6) live.classId = (byte) classId;
             if (level >= 1 && level <= 130) {
                 live.level = (short) level;
                 live.exp = exp;
                 live.expDown = 0;
             }
-            if (point >= 0) live.potentialPoint = (short) point;
-            if (spoint >= 0) live.skillPoint = (short) spoint;
             if (pot0 >= 0) live.potential[0] = (short) Math.max(1, pot0);
             if (pot1 >= 0) live.potential[1] = (short) Math.max(1, pot1);
             if (pot2 >= 0) live.potential[2] = (short) Math.max(1, pot2);
             if (pot3 >= 0) live.potential[3] = (short) Math.max(1, pot3);
+
+            // Tự động tính toán điểm tiềm năng dư chuẩn theo cấp độ nếu không truyền point cụ thể
+            int sumAllocated = Math.max(0, (live.potential[0] + live.potential[1] + live.potential[2] + live.potential[3]) - 25);
+            int totalPotForLevel = calculateTotalPotentialForLevel(live.level);
+            if (point >= 0) {
+                live.potentialPoint = (short) point;
+            } else {
+                live.potentialPoint = (short) Math.max(0, totalPotForLevel - sumAllocated);
+            }
+
+            // Tự động tính toán điểm kỹ năng dư chuẩn theo cấp độ nếu không truyền spoint cụ thể
+            int usedSkillPoints = 0;
+            if (live.vSkill != null) {
+                for (Skill s : live.vSkill) {
+                    if (s != null && s.point > 1) {
+                        usedSkillPoints += (s.point - 1);
+                    }
+                }
+            }
+            int totalSkillForLevel = calculateTotalSkillPointForLevel(live.level, live.classId);
+            if (spoint >= 0) {
+                live.skillPoint = (short) spoint;
+            } else {
+                live.skillPoint = (short) Math.max(0, totalSkillForLevel - usedSkillPoints);
+            }
+
             if (bagCells > live.bag.length) {
                 Item[] nb = new Item[bagCells];
                 System.arraycopy(live.bag, 0, nb, 0, live.bag.length);
@@ -971,28 +1013,39 @@ public final class RuntimeControlServer {
             live.setAbility();
             live.hp = live.maxHP;
             live.mp = live.maxMP;
+            live.getService().updatePotential();
             live.getService().loadSkill();
             live.getService().updateInfoMe();
+            if (levelChanged) {
+                live.getService().levelUp();
+                if (live.zone != null && live.zone.getService() != null) {
+                    live.zone.getService().loadLevel(live);
+                }
+            }
             live.saveData();
-            return java.util.Map.of("ok", true, "note", "Đã cập nhật chỉ số và lưu DB cho " + live.name + " (Online)!");
+            return java.util.Map.of("ok", true, "note", "Đã lưu Lv." + live.level + " (+Tiềm năng dư: " + live.potentialPoint + ", Kỹ năng dư: " + live.skillPoint + ") cho " + live.name + "!");
         }
 
         try (Connection conn = DbManager.getInstance().getConnection()) {
             JSONObject dataObj = new JSONObject();
-            int curClass = 0, curPoint = 0, curSpoint = 0;
+            int curClass = 0, curPoint = 0, curSpoint = 0, curLevel = 1;
+            String rawSkills = "[]";
             int[] curPot = new int[]{15, 5, 5, 5};
-            try (PreparedStatement ps = conn.prepareStatement("SELECT class, point, spoint, potential, data FROM players WHERE id = ?")) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT class, point, spoint, potential, skill, data FROM players WHERE id = ?")) {
                 ps.setInt(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         curClass = rs.getInt("class");
                         curPoint = rs.getInt("point");
                         curSpoint = rs.getInt("spoint");
+                        rawSkills = rs.getString("skill");
                         JSONArray pArr = parseJsonArr(rs.getString("potential"));
                         for (int i = 0; i < Math.min(4, pArr.size()); i++) {
                             curPot[i] = intVal(pArr.get(i), 5);
                         }
                         dataObj = parseJsonObj(rs.getString("data"));
+                        long dbExp = longVal(dataObj.get("exp"), 0L);
+                        curLevel = NinjaUtils.getLevel(dbExp);
                     }
                 }
             }
@@ -1000,14 +1053,31 @@ public final class RuntimeControlServer {
                 dataObj.put("exp", exp);
                 dataObj.put("expDown", 0);
             }
+            int finalLevel = (level >= 1 && level <= 130) ? level : curLevel;
             int finalClass = (classId >= 0 && classId <= 6) ? classId : curClass;
-            int finalPoint = (point >= 0) ? point : curPoint;
-            int finalSpoint = (spoint >= 0) ? spoint : curSpoint;
             int fPot0 = (pot0 >= 0) ? pot0 : curPot[0];
             int fPot1 = (pot1 >= 0) ? pot1 : curPot[1];
             int fPot2 = (pot2 >= 0) ? pot2 : curPot[2];
             int fPot3 = (pot3 >= 0) ? pot3 : curPot[3];
             String potJson = "[" + fPot0 + "," + fPot1 + "," + fPot2 + "," + fPot3 + "]";
+
+            int sumAllocated = Math.max(0, (fPot0 + fPot1 + fPot2 + fPot3) - 25);
+            int totalPotForLevel = calculateTotalPotentialForLevel(finalLevel);
+            int finalPoint = (point >= 0) ? point : Math.max(0, totalPotForLevel - sumAllocated);
+
+            int usedSkillPoints = 0;
+            try {
+                JSONArray skArr = parseJsonArr(rawSkills);
+                for (Object o : skArr) {
+                    if (o instanceof JSONObject jo) {
+                        int skPoint = intVal(jo.get("point"), 1);
+                        if (skPoint > 1) usedSkillPoints += (skPoint - 1);
+                    }
+                }
+            } catch (Exception ignored) {}
+            int totalSkillForLevel = calculateTotalSkillPointForLevel(finalLevel, finalClass);
+            int finalSpoint = (spoint >= 0) ? spoint : Math.max(0, totalSkillForLevel - usedSkillPoints);
+
             try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE players SET class = ?, point = ?, spoint = ?, potential = ?, numberCellBag = ?, numberCellBox = ?, data = ? WHERE id = ?")) {
                 ps.setInt(1, finalClass);
@@ -1020,8 +1090,8 @@ public final class RuntimeControlServer {
                 ps.setInt(8, id);
                 ps.executeUpdate();
             }
+            return java.util.Map.of("ok", true, "note", "Đã lưu Lv." + finalLevel + " (+Tiềm năng dư: " + finalPoint + ", Kỹ năng dư: " + finalSpoint + ") vào Database!");
         }
-        return java.util.Map.of("ok", true, "note", "Đã lưu chỉ số nhân vật vào Database!");
     }
 
     @SuppressWarnings("unchecked")

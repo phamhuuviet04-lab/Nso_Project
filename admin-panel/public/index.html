@@ -1278,14 +1278,9 @@ body.light-mode .toast { background: #fff; }
                 <option value="6">6 - Ninja Quạt</option>
               </select>
             </div>
-            <div>
-              <label>Điểm Tiềm năng dư</label>
-              <input id="pmPoint" type="number" min="0">
-            </div>
-            <div>
-              <label>Điểm Kỹ năng dư</label>
-              <input id="pmSpoint" type="number" min="0">
-            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:-6px;margin-bottom:10px">
+            ✨ <em>Điểm tiềm năng dư & điểm kỹ năng dư sẽ tự động tính và cộng đầy đủ chuẩn theo Cấp độ khi bạn bấm Lưu.</em>
           </div>
           <div class="form-row">
             <div><label>Sức mạnh (STR)</label><input id="pmPot0" type="number" min="5"></div>
@@ -1755,8 +1750,6 @@ async function openPlayer(id) {
     // Stats fields
     document.getElementById('pmLevel').value = p.level || 1;
     document.getElementById('pmClass').value = String(p.classId || 0);
-    document.getElementById('pmPoint').value = p.point || 0;
-    document.getElementById('pmSpoint').value = p.spoint || 0;
     const pot = (p.potential && p.potential.length >= 4) ? p.potential : [
       (p.pot0 !== undefined && p.pot0 !== null) ? p.pot0 : 15,
       (p.pot1 !== undefined && p.pot1 !== null) ? p.pot1 : 5,
@@ -1887,8 +1880,6 @@ async function savePlayerStats(learnSkills, up16) {
       id: CURRENT_PLAYER_ID,
       level: Number(document.getElementById('pmLevel').value || 1),
       classId: Number(document.getElementById('pmClass').value || 0),
-      point: Number(document.getElementById('pmPoint').value || 0),
-      spoint: Number(document.getElementById('pmSpoint').value || 0),
       pot0: Number(document.getElementById('pmPot0').value || 15),
       pot1: Number(document.getElementById('pmPot1').value || 5),
       pot2: Number(document.getElementById('pmPot2').value || 5),
