@@ -32,6 +32,8 @@ import Exe_Z.skill.SkillTemplate;
 import Exe_Z.bot.player.BotPlayerManager;
 import Exe_Z.store.ItemStore;
 import Exe_Z.store.StoreManager;
+import Exe_Z.map.TileMap;
+import Exe_Z.map.Waypoint;
 import Exe_Z.util.NinjaUtils;
 import java.util.List;
 import org.json.simple.JSONArray;
@@ -558,21 +560,67 @@ public class AdminService {
         }
     }
 
+    public short[] getSafeMapCoordinate(int mapID) {
+        switch (mapID) {
+            case 1: return new short[]{193, 384}; // Hirosaki
+            case 27: return new short[]{647, 408}; // Haruna
+            case 72: return new short[]{1611, 672}; // Ookaza
+            case 22: return new short[]{228, 192}; // Làng Tone
+            case 10: return new short[]{109, 264}; // Làng Kojin
+            case 17: return new short[]{1480, 264}; // Làng Sanzu
+            case 32: return new short[]{2502, 384}; // Làng Chài
+            case 38: return new short[]{397, 336}; // Làng Chakumi
+            case 43: return new short[]{2529, 240}; // Làng Echigo
+            case 48: return new short[]{140, 432}; // Làng Oshin
+            case 138: return new short[]{611, 312}; // Làng Cổ Fearri
+            case 162: return new short[]{583, 408}; // Làng Shiiba
+        }
+        TileMap tile = MapManager.getInstance().getTileMap(mapID);
+        if (tile != null) {
+            if (tile.waypoints != null && !tile.waypoints.isEmpty()) {
+                for (Waypoint wp : tile.waypoints) {
+                    short wx = (short) ((wp.minX + wp.maxX) / 2);
+                    short cy = tile.collisionY(wx, wp.minY > 0 ? wp.minY : 0);
+                    if (cy > 0 && cy < tile.pxh - 24) {
+                        return new short[]{wx, cy};
+                    }
+                    if (wp.y > 0 && wp.y < tile.pxh) {
+                        return new short[]{wx, wp.y};
+                    }
+                }
+            }
+            if (tile.npcs != null && !tile.npcs.isEmpty()) {
+                Exe_Z.npc.Npc npc = tile.npcs.get(0);
+                if (npc != null && npc.cx > 0 && npc.cy > 0) {
+                    return new short[]{(short) npc.cx, (short) npc.cy};
+                }
+            }
+            if (tile.monsterCoordinates != null && !tile.monsterCoordinates.isEmpty()) {
+                Exe_Z.mob.MobPosition mob = tile.monsterCoordinates.get(0);
+                if (mob != null && mob.getX() > 0 && mob.getY() > 0) {
+                    return new short[]{mob.getX(), mob.getY()};
+                }
+            }
+        }
+        return NinjaUtils.getFirstPosition((short) mapID);
+    }
+
     public void teleportToMap(Char p, int mapID) {
+        if (p == null) return;
         if (p.zone != null && p.zone.tilemap.isNotChangeMap()) {
             p.serverDialog("Không thể dịch chuyển từ khu vực này!");
             return;
         }
         Map map = MapManager.getInstance().find(mapID);
-        if (map != null) {
-            int zoneID = NinjaUtils.randomZoneId(mapID);
-            p.outZone();
-            short[] xy = NinjaUtils.getFirstPosition((short) mapID);
-            p.setXY(xy);
-            map.joinZone(p, zoneID);
-        } else {
+        if (map == null) {
             p.serverDialog("Không tìm thấy map ID: " + mapID);
+            return;
         }
+        p.addCanEnterMap(mapID);
+        short[] xy = getSafeMapCoordinate(mapID);
+        p.setXY(xy[0], xy[1]);
+        p.changeMap(mapID);
+        p.serverMessage("Đã dịch chuyển tới: " + map.tilemap.name + " (Map #" + mapID + ")");
     }
 
     public void toggleAutoTanSat(Char p) {
@@ -734,64 +782,157 @@ public class AdminService {
         p.menus.clear();
         p.menus.add(new Menu(CMDMenu.EXECUTE, "3 Trường Học (Hirosaki, Haruna, Ookaza)", () -> {
             p.menus.clear();
-            int[][] maps = {{27, 0}, {72, 1}, {1, 2}};
+            int[] mids = {1, 27, 72};
             String[] names = {"Trường Hirosaki (Kiếm, Tiêu)", "Trường Haruna (Kunai, Cung)", "Trường Ookaza (Đao, Quạt)"};
-            for (int i = 0; i < maps.length; i++) {
-                final int mid = maps[i][0];
-                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
             }
             p.getService().openUIMenu();
         }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "8 Làng (Kojin -> Oshin & Làng Cổ)", () -> {
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "9 Làng (Tone, Kojin -> Oshin & Làng Cổ)", () -> {
             p.menus.clear();
-            int[] mids = {10, 17, 22, 32, 38, 43, 48, 138};
-            String[] names = {"Làng Kojin", "Làng Sanzu", "Làng Tone", "Làng Chài", "Làng Chakumi", "Làng Echigo", "Làng Oshin", "Làng Cổ (Map VIP)"};
+            int[] mids = {22, 10, 17, 32, 38, 43, 48, 138, 162};
+            String[] names = {"Làng Tone (Lv 1)", "Làng Kojin (Lv 10)", "Làng Sanzu (Lv 20)", "Làng Chài (Lv 30)", "Làng Chakumi (Lv 40)", "Làng Echigo (Lv 50)", "Làng Oshin (Lv 60)", "Làng Fearri (Làng Cổ VIP)", "Làng Shiiba (Lv 130)"};
             for (int i = 0; i < mids.length; i++) {
                 final int mid = mids[i];
-                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
             }
             p.getService().openUIMenu();
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Khu Luyện Cấp 1x -> 5x", () -> {
             p.menus.clear();
-            int[] mids = {2, 6, 11, 18, 28, 33, 39, 44, 49};
-            String[] names = {"Rừng Đào (1x)", "Rừng Cúc (1x)", "Rừng Trúc (1x-2x)", "Rừng Thông (2x)", "Cánh Đồng Hirosaki (2x-3x)", "Đồi Hồi Sinh (3x)", "Đảo Hebi (3x-4x)", "Hang Meiro (4x)", "Rừng Hoang (5x)"};
+            int[] mids = {4, 5, 21, 23, 25, 26, 33, 34, 35, 70, 71};
+            String[] names = {
+                "Rừng Đào Sakura (1x)", "Rừng Trúc Utra (1x)", "Đồi Fumimen (1x-2x)", "Vách Ichidai (2x)",
+                "Đồi Kokoro (2x)", "Cánh Đồng Fuki (3x)", "Rừng Moshio (3x)", "Đảo Hebi (4x)",
+                "Hang Meiro (4x)", "Thung Lũng Chết (5x)", "Rừng Già (5x)"
+            };
             for (int i = 0; i < mids.length; i++) {
                 final int mid = mids[i];
-                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
             }
             p.getService().openUIMenu();
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Khu Luyện Cấp 6x -> 10x", () -> {
             p.menus.clear();
-            int[] mids = {54, 59, 63, 67, 73, 78, 83, 87, 90};
-            String[] names = {"Đền Orochi (5x-6x)", "Rừng Kappa (6x)", "Khe Núi Chorochoro (6x-7x)", "Động Kôrô (7x)", "Đảo Đào Hoa (7x-8x)", "Đỉnh Okama (8x)", "Rừng Khỉ (8x-9x)", "Vách Ichidai (9x)", "Động Thái Giám (9x-10x)"};
+            int[] mids = {52, 59, 61, 66, 67, 68, 69, 74, 40, 50};
+            String[] names = {
+                "Rừng Kappa (6x)", "Mũi Hone (6x)", "Cửa Biển Kawaguchi (6x)", "Khe Núi Chorochoro (7x)",
+                "Núi Ontake (7x)", "Núi Anzen (8x)", "Vách Ainodake (8x)", "Hang Inoshishi (9x)",
+                "Cánh Đồng Hiya (9x)", "Rừng Kanashii (10x)"
+            };
             for (int i = 0; i < mids.length; i++) {
                 final int mid = mids[i];
-                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
             }
             p.getService().openUIMenu();
         }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Vùng Đất Ma Quỷ & Map 11x-13x", () -> {
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Vùng Đất Ma Quỷ & Map VIP 11x - 17x", () -> {
             p.menus.clear();
-            int[] mids = {139, 140, 141, 142, 143, 144, 145, 146, 147, 148};
-            for (int mid : mids) {
-                Map m = MapManager.getInstance().find(mid);
-                if (m != null) {
-                    final int target = mid;
-                    p.menus.add(new Menu(CMDMenu.EXECUTE, m.tilemap.name + " (ID " + mid + ")", () -> teleportToMap(p, target)));
-                }
+            int[] mids = {139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 164, 165, 166};
+            String[] names = {
+                "Quỷ Sơn (11x)", "Sơn Hải Vực (11x)", "Đoạn Sơn (12x)", "Đảo Quỷ (12x)",
+                "Sinh Tử Kiều (13x)", "Nhân Duyên Lộ (13x)", "Hoang Trấn (14x)", "Mại Tâm Lộ (14x)",
+                "Bát Thú Hoang Lâm (15x)", "Cửu Mộc Hoang Kiều (15x)", "Đảo Bay Nokki (16x)", "Đền Hashi (16x)", "Đền Kaiza (17x)"
+            };
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
             }
             p.getService().openUIMenu();
         }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhập ID Map bất kỳ", () -> {
-            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID Map (0 - 165)", () -> {
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Hang Động & Địa Đạo", () -> {
+            p.menus.clear();
+            int[] mids = {29, 30, 53, 54, 62, 63, 64, 78, 169};
+            String[] names = {
+                "Hang Aka", "Suối Akagi", "Động Tamatamo", "Đền Harumoto",
+                "Hang Chi", "Hang Ha", "Hang Kugyou", "Địa Đạo Chikotoya", "Hang Karasumori"
+            };
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i] + " (ID " + mid + ")", () -> teleportToMap(p, mid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhập ID Map bất kỳ (0 - 176)", () -> {
+            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID Map (0 - 176)", () -> {
                 try {
                     teleportToMap(p, p.getInput().intValue());
                 } catch (Exception ignored) {
                 }
             }));
             p.getService().showInputDialog();
+        }));
+        p.getService().openUIMenu();
+    }
+
+    public void openUITaskMod(Char p) {
+        p.menus.clear();
+        String curTaskName = p.taskMain != null ? (p.taskMain.template != null ? p.taskMain.template.getName() : ("Nhiệm vụ #" + p.taskId)) : "Chưa nhận nhiệm vụ";
+        int curStep = p.taskMain != null ? p.taskMain.index : 0;
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "📌 " + curTaskName + " (Bước " + curStep + ")", () -> {
+            p.serverDialog("Nhiệm vụ hiện tại: " + curTaskName + "\nID nhiệm vụ: " + p.taskId + "\nBước hiện tại: " + curStep);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "⏭ Bước tiếp theo (Next Step)", () -> {
+            if (p.taskMain != null) {
+                p.taskNext();
+                p.serverMessage("Đã chuyển sang bước tiếp theo!");
+            } else {
+                p.serverDialog("Bạn chưa nhận nhiệm vụ chính nào!");
+            }
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "✅ Hoàn thành nhiệm vụ hiện tại", () -> {
+            p.finishCurrentTask();
+            p.serverMessage("Đã hoàn thành nhiệm vụ và chuyển sang nhiệm vụ tiếp theo!");
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "📝 Nhập ID nhiệm vụ cần đặt (0 - 42)", () -> {
+            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID nhiệm vụ (0 - 42):", () -> {
+                try {
+                    int targetId = p.getInput().intValue();
+                    if (targetId >= 0 && targetId < 43) {
+                        p.setTaskMain(targetId, 0, 0);
+                        p.serverMessage("Đã chuyển sang nhiệm vụ ID: " + targetId);
+                    } else {
+                        p.serverDialog("ID nhiệm vụ không hợp lệ (0 - 42)!");
+                    }
+                } catch (Exception e) {
+                    p.serverDialog("Vui lòng nhập số hợp lệ!");
+                }
+            }));
+            p.getService().showInputDialog();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "⭐ Các mốc nhiệm vụ quan trọng", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 0: Nhiệm vụ Tân Thủ (Làng Tone)", () -> {
+                p.setTaskMain(0, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Tân Thủ (Làng Tone)");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 9: Tìm hiểu 3 Trường Học (Vào Phái)", () -> {
+                p.setTaskMain(9, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Tìm hiểu 3 trường học");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 10: Bài học đầu tiên (Luyện Cấp)", () -> {
+                p.setTaskMain(10, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Bài học đầu tiên");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 15: Thử thách của thầy hiệu trưởng", () -> {
+                p.setTaskMain(15, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Thử thách hiệu trưởng");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 20: Rèn luyện ý chí", () -> {
+                p.setTaskMain(20, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Rèn luyện ý chí");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 30: Khám phá bí ẩn", () -> {
+                p.setTaskMain(30, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Khám phá bí ẩn");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Mốc 42: Hoàn thành toàn bộ nhiệm vụ", () -> {
+                p.setTaskMain(42, 0, 0);
+                p.serverMessage("Đã đặt nhiệm vụ: Hoàn thành tất cả nhiệm vụ");
+            }));
+            p.getService().openUIMenu();
         }));
         p.getService().openUIMenu();
     }
@@ -1038,6 +1179,9 @@ public class AdminService {
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Xmap - Dịch Chuyển Nhanh", () -> {
             openUIXmap(p);
         }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "📜 Điều Chỉnh Nhiệm Vụ", () -> {
+            openUITaskMod(p);
+        }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Mở Shop & Đập Đồ Từ Xa", () -> {
             openUIShopMod(p);
         }));
@@ -1203,6 +1347,35 @@ public class AdminService {
         }
         if (cmd.equals("xmap")) {
             openUIXmap(p);
+            return true;
+        }
+        if (cmd.equals("nv") || cmd.equals("nhiemvu") || cmd.equals("task")) {
+            openUITaskMod(p);
+            return true;
+        }
+        if (cmd.equals("nv next") || cmd.equals("nv buoc") || cmd.equals("nvnext")) {
+            if (p.taskMain != null) {
+                p.taskNext();
+                p.serverMessage("Đã chuyển sang bước tiếp theo!");
+            } else {
+                p.serverDialog("Bạn chưa nhận nhiệm vụ chính!");
+            }
+            return true;
+        }
+        if (cmd.equals("nv xong") || cmd.equals("nv finish") || cmd.equals("nvxong")) {
+            p.finishCurrentTask();
+            p.serverMessage("Đã hoàn thành nhiệm vụ!");
+            return true;
+        }
+        if (cmd.startsWith("nv ")) {
+            try {
+                String[] parts = cmd.substring(3).trim().split("\\s+");
+                int targetTid = Integer.parseInt(parts[0]);
+                int targetStep = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+                p.setTaskMain(targetTid, targetStep, 0);
+                p.serverMessage("Đã đặt nhiệm vụ ID: " + targetTid + " (bước " + targetStep + ")");
+            } catch (Exception ignored) {
+            }
             return true;
         }
         if (cmd.startsWith("map ")) {

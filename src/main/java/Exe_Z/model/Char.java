@@ -682,6 +682,16 @@ public class Char {
         return false;
     }
 
+    public List<Integer> getListCanEnterMap() {
+        return this.listCanEnterMap;
+    }
+
+    public void addCanEnterMap(int mapId) {
+        if (!this.listCanEnterMap.contains(mapId)) {
+            this.listCanEnterMap.add(mapId);
+        }
+    }
+
     public void setLanguage(Language lang) {
         this.language = lang;
     }
@@ -12424,7 +12434,7 @@ public class Char {
         }
     }
 
-    private void finishTask(boolean quick) {
+    public void finishTask(boolean quick) {
         if (taskMain != null && taskMain.index == taskMain.template.getSubNames().length - 1 || quick) {
             int num = this.getSlotNull();
             switch (taskId) {
@@ -22816,6 +22826,90 @@ public class Char {
         initListCanEnterMap();
     }
 
+    public void finishCurrentTask() {
+        finishTask(true);
+        if (this.taskMain == null) {
+            takingTask();
+        }
+        initListCanEnterMap();
+        saveData();
+    }
+
+    public void setTaskMain(int newTaskId, int newIndex, int newCount) {
+        if (this.bag != null) {
+            for (int i = 0; i < this.bag.length; i++) {
+                if (this.bag[i] != null && this.bag[i].template != null
+                        && (this.bag[i].template.type == 23 || this.bag[i].template.type == 24 || this.bag[i].template.type == 25)) {
+                    this.bag[i] = null;
+                }
+            }
+        }
+        this.taskId = (short) newTaskId;
+        if (this.getService() != null) {
+            this.getService().clearTask();
+        }
+        TaskTemplate template = Task.getTaskTemplate(newTaskId);
+        if (template != null) {
+            short[] counts = template.getCounts();
+            int maxIdx = template.getSubNames() != null ? Math.max(0, template.getSubNames().length - 1) : 0;
+            byte safeIdx = (byte) Math.max(0, Math.min(maxIdx, newIndex));
+            short safeCount = (short) newCount;
+            if (safeCount == 0 && counts != null && safeIdx < counts.length && counts[safeIdx] < 0) {
+                safeCount = counts[safeIdx];
+            }
+            this.taskMain = TaskFactory.getInstance().createTask((short) newTaskId, safeIdx, safeCount);
+            if (this.taskMain.taskId == TaskName.NV_TRUYEN_TAI_TIN_TUC) {
+                Item thu = ItemFactory.getInstance().newItem(ItemName.THU_LIEN_LAC);
+                thu.isLock = true;
+                thu.setQuantity(3);
+                addItemToBag(thu);
+            } else if (this.taskMain.taskId == TaskName.NV_LAY_NUOC_HANG_SAU) {
+                Item binhnuoc = ItemFactory.getInstance().newItem(ItemName.BINH_RONG);
+                binhnuoc.isLock = true;
+                binhnuoc.setQuantity(50);
+                addItemToBag(binhnuoc);
+            } else if (this.taskMain.taskId == TaskName.NV_TRUY_TIM_DIA_DO) {
+                Item chiaKhoa = ItemFactory.getInstance().newItem(ItemName.CHIA_KHOA_CO_QUAN2);
+                chiaKhoa.isLock = true;
+                chiaKhoa.setQuantity(1);
+                addItemToBag(chiaKhoa);
+            } else if (this.taskMain.taskId == TaskName.NV_TRUY_TIM_BAO_VAT) {
+                Item diaDo = ItemFactory.getInstance().newItem(ItemName.DIA_DO2);
+                diaDo.isLock = true;
+                diaDo.setQuantity(1);
+                addItemToBag(diaDo);
+            } else if (this.taskMain.taskId == TaskName.NV_THU_THAP_XAC_DOI_LUA) {
+                Item tinhTheBang = ItemFactory.getInstance().newItem(ItemName.TINH_THE_BANG2);
+                tinhTheBang.isLock = true;
+                tinhTheBang.setQuantity(100);
+                addItemToBag(tinhTheBang);
+            } else if (this.taskMain.taskId == TaskName.NV_REN_LUYEN_Y_CHI) {
+                Item canCau = ItemFactory.getInstance().newItem(ItemName.CAN_CAU);
+                canCau.isLock = true;
+                canCau.setQuantity(1);
+                addItemToBag(canCau);
+            } else if (this.taskMain.taskId == TaskName.NV_GIUP_DO_DAN_LANG) {
+                Item binhnuoc = ItemFactory.getInstance().newItem(ItemName.BINH_RONG);
+                binhnuoc.isLock = true;
+                binhnuoc.setQuantity(150);
+                addItemToBag(binhnuoc);
+            }
+            if (this.getService() != null) {
+                this.getService().sendTaskInfo();
+            }
+        } else {
+            this.taskMain = null;
+            if (this.getService() != null) {
+                this.getService().taskFinish();
+            }
+        }
+        initListCanEnterMap();
+        if (this.getService() != null) {
+            this.getService().updateInfoMe();
+        }
+        saveData();
+    }
+
     public void removeFriend(Message ms) {
         try {
             if (!isHuman) {
@@ -22922,14 +23016,18 @@ public class Char {
     }
 
     public byte getTaskMapId() {
-        if (taskId >= Server.npcTasks.length) {
+        if (taskId < 0 || taskId >= Server.mapTasks.length) {
             return -3;
         }
         byte b;
         if (taskMain == null) {
             b = Server.mapTasks[taskId][0];
         } else {
-            b = Server.mapTasks[taskId][taskMain.index + 1];
+            int subIdx = taskMain.index + 1;
+            if (subIdx >= Server.mapTasks[taskId].length) {
+                subIdx = Server.mapTasks[taskId].length - 1;
+            }
+            b = Server.mapTasks[taskId][subIdx];
         }
         if ((int) b == -1) {
             if (this.classId == 0 && taskId == 9) {
@@ -22948,14 +23046,18 @@ public class Char {
     public byte getTaskNpcId() {
         byte result;
         try {
-            if (taskId >= Server.npcTasks.length) {
+            if (taskId < 0 || taskId >= Server.npcTasks.length) {
                 result = -3;
             } else {
                 byte b;
                 if (taskMain == null) {
                     b = Server.npcTasks[taskId][0];
                 } else {
-                    b = Server.npcTasks[taskId][taskMain.index + 1];
+                    int subIdx = taskMain.index + 1;
+                    if (subIdx >= Server.npcTasks[taskId].length) {
+                        subIdx = Server.npcTasks[taskId].length - 1;
+                    }
+                    b = Server.npcTasks[taskId][subIdx];
                 }
                 if ((int) b == -1) {
                     if (classId == 0 && taskId == TaskName.NV_GIA_TANG_SUC_MANH) {

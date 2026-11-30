@@ -760,46 +760,50 @@ public final class RuntimeControlServer {
 
         Char live = ServerManager.findCharById(id);
         if (live != null) {
-            if ("next_step".equals(action) && live.taskMain != null) {
+            if ("finish".equals(action)) {
+                live.finishCurrentTask();
                 taskId = live.taskId;
-                index = live.taskMain.index + 1;
-                count = 0;
-            } else if ("next_task".equals(action)) {
-                taskId = live.taskId + 1;
-                index = 0;
-                count = 0;
+                index = live.taskMain != null ? live.taskMain.index : 0;
+                count = live.taskMain != null ? live.taskMain.count : 0;
+            } else {
+                if ("next_step".equals(action) && live.taskMain != null) {
+                    taskId = live.taskId;
+                    index = live.taskMain.index + 1;
+                    count = 0;
+                } else if ("next_task".equals(action)) {
+                    taskId = live.taskId + 1;
+                    index = 0;
+                    count = 0;
+                }
+                TaskTemplate tmpl = (Task.arrTaskTemplate != null && taskId >= 0 && taskId < Task.arrTaskTemplate.size())
+                        ? Task.arrTaskTemplate.get(taskId) : null;
+                int maxIdx = (tmpl != null && tmpl.getSubNames() != null) ? Math.max(0, tmpl.getSubNames().length - 1) : 0;
+                if (index > maxIdx && taskId + 1 < (Task.arrTaskTemplate != null ? Task.arrTaskTemplate.size() : 43)) {
+                    taskId++;
+                    index = 0;
+                    count = 0;
+                } else {
+                    index = Math.max(0, Math.min(maxIdx, index));
+                }
+                live.setTaskMain(taskId, index, count);
             }
+            live.serverMessage("GM đã cập nhật nhiệm vụ: " + getTaskName(taskId) + " (Bước " + index + ")");
+        } else {
             TaskTemplate tmpl = (Task.arrTaskTemplate != null && taskId >= 0 && taskId < Task.arrTaskTemplate.size())
                     ? Task.arrTaskTemplate.get(taskId) : null;
             int maxIdx = (tmpl != null && tmpl.getSubNames() != null) ? Math.max(0, tmpl.getSubNames().length - 1) : 0;
-            if (index > maxIdx && taskId + 1 < (Task.arrTaskTemplate != null ? Task.arrTaskTemplate.size() : 43)) {
+            if ("next_step".equals(action)) {
+                index++;
+                count = 0;
+                if (index > maxIdx) {
+                    taskId++;
+                    index = 0;
+                }
+            } else if ("next_task".equals(action) || "finish".equals(action)) {
                 taskId++;
                 index = 0;
                 count = 0;
-            } else {
-                index = Math.max(0, Math.min(maxIdx, index));
             }
-            live.taskId = (short) taskId;
-            live.getService().clearTask();
-            live.taskMain = new Task((short) taskId, (byte) index, (short) count);
-            live.getService().sendTaskInfo();
-            live.getService().updateInfoMe();
-            live.serverMessage("GM đã cập nhật nhiệm vụ: " + getTaskName(taskId) + " (Bước " + index + ")");
-        }
-        TaskTemplate tmpl = (Task.arrTaskTemplate != null && taskId >= 0 && taskId < Task.arrTaskTemplate.size())
-                ? Task.arrTaskTemplate.get(taskId) : null;
-        int maxIdx = (tmpl != null && tmpl.getSubNames() != null) ? Math.max(0, tmpl.getSubNames().length - 1) : 0;
-        if ("next_step".equals(action) && live == null) {
-            index++;
-            count = 0;
-            if (index > maxIdx) {
-                taskId++;
-                index = 0;
-            }
-        } else if ("next_task".equals(action) && live == null) {
-            taskId++;
-            index = 0;
-            count = 0;
         }
         JSONObject taskJson = new JSONObject();
         taskJson.put("id", taskId);
