@@ -555,67 +555,421 @@ public class AdminService {
         }
     }
 
-    public void openUIAdmin(Char p) {
-        p.menus.clear();
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Đi tới", () -> {
-            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID MAP", () -> {
-                InputDialog input = p.getInput();
-                try {
-                    int mapID = input.intValue();
-                    Map map = MapManager.getInstance().find(mapID);
-                    if (map != null) {
-                        int zoneID = NinjaUtils.randomZoneId(mapID);
-                        p.outZone();
-                        short[] xy = NinjaUtils.getFirstPosition((short) mapID);
-                        p.setXY(xy);
-                        map.joinZone(p, zoneID);
+    public void teleportToMap(Char p, int mapID) {
+        if (p.zone != null && p.zone.tilemap.isNotChangeMap()) {
+            p.serverDialog("Không thể dịch chuyển từ khu vực này!");
+            return;
+        }
+        Map map = MapManager.getInstance().find(mapID);
+        if (map != null) {
+            int zoneID = NinjaUtils.randomZoneId(mapID);
+            p.outZone();
+            short[] xy = NinjaUtils.getFirstPosition((short) mapID);
+            p.setXY(xy);
+            map.joinZone(p, zoneID);
+        } else {
+            p.serverDialog("Không tìm thấy map ID: " + mapID);
+        }
+    }
+
+    public void toggleAutoTanSat(Char p) {
+        p.modAutoTanSat = !p.modAutoTanSat;
+        if (p.modAutoTanSat) {
+            p.getService().loadActive((byte) 1);
+            p.getService().turnOnAuto();
+            p.serverMessage("Đã BẬT Auto Tàn Sát Toàn Map!");
+        } else {
+            p.getService().turnOffAuto();
+            p.serverMessage("Đã TẮT Auto Tàn Sát!");
+        }
+    }
+
+    public void toggleAutoHutDo(Char p) {
+        p.modAutoHutDo = !p.modAutoHutDo;
+        p.serverMessage(p.modAutoHutDo ? "Đã BẬT Auto Hút Vật Phẩm & Yên Toàn Map!" : "Đã TẮT Auto Hút Vật Phẩm!");
+    }
+
+    public void toggleAutoHpMp(Char p) {
+        p.modAutoHpMp = !p.modAutoHpMp;
+        p.serverMessage(p.modAutoHpMp ? "Đã BẬT Auto Hồi Đầy HP/MP & Tự Hồi Sinh!" : "Đã TẮT Auto HP/MP & Hồi Sinh!");
+    }
+
+    public void toggleNoCooldown(Char p) {
+        p.modNoCooldown = !p.modNoCooldown;
+        p.getService().sendSkillCooldownMod(p.modNoCooldown);
+        p.serverMessage(p.modNoCooldown ? "Đã BẬT Không Hồi Chiêu (Đánh Nhanh 0s)!" : "Đã TẮT Không Hồi Chiêu!");
+    }
+
+    public void applySpeedMod(Char p, int spd) {
+        if (spd <= 0) {
+            p.modCustomSpeed = 0;
+            p.setAbility();
+            p.getService().loadSkill();
+            p.getService().updateInfoMe();
+            p.serverMessage("Đã khôi phục tốc độ chạy mặc định!");
+        } else {
+            if (spd > 25) spd = 25;
+            p.modCustomSpeed = (byte) spd;
+            p.speed = (byte) spd;
+            p.getService().loadSkill();
+            p.getService().updateInfoMe();
+            p.serverMessage("Đã chỉnh Tốc Độ Chạy = " + spd + "!");
+        }
+    }
+
+    public void learnAllClassSkills(Char p) {
+        if (p.classId <= 0) {
+            p.serverDialog("Bạn cần vào lớp (Trường Hirosaki / Haruna / Ookaza) trước khi học chiêu!");
+            return;
+        }
+        int[] levels = {1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
+        if (p.level < 120) {
+            setLevel(p, 120);
+        }
+        int learned = 0;
+        for (int lv : levels) {
+            Skill skill = GameData.getInstance().getSkillWithLevel(p.classId, lv);
+            if (skill != null) {
+                boolean exists = false;
+                for (Skill my : p.vSkill) {
+                    if (my.template.id == skill.template.id) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) {
+                    Skill newSk = Converter.getInstance().newSkill(skill);
+                    p.vSkill.add(newSk);
+                    if (newSk.template.type == Skill.SKILL_AUTO_USE) {
+                        p.vSupportSkill.add(newSk);
                     } else {
-                        p.serverDialog("Không tìm thấy map này!");
+                        p.vSkillFight.add(newSk);
                     }
-                } catch (Exception e) {
-                    if (!input.isEmpty()) {
-                        p.serverDialog(e.getMessage());
-                    }
+                    learned++;
+                }
+            }
+        }
+        p.skillPoint = (short) Math.max(p.skillPoint, 200);
+        p.setAbility();
+        p.getService().loadSkill();
+        p.getService().updateInfoMe();
+        p.serverDialog("Đã học đầy đủ " + learned + " chiêu thức môn phái & cộng 200 điểm kỹ năng!");
+    }
+
+    public void upgradeAllEquippedTo16(Char p) {
+        int count = 0;
+        for (int i = 0; i < 10; i++) {
+            if (p.equipment[i] != null && p.equipment[i].upgrade < 16) {
+                int diff = 16 - p.equipment[i].upgrade;
+                p.equipment[i].next(diff);
+                count++;
+            }
+        }
+        p.setAbility();
+        p.setFashion();
+        p.getService().updateInfoMe();
+        if (p.zone != null) {
+            p.zone.getService().updateInfoChar(p);
+        }
+        p.serverDialog(count > 0 ? ("Đã đập toàn bộ " + count + " trang bị đang mặc lên +16 (Hào Quang Rực Rỡ)!") : "Hãy mặc trang bị (Vũ khí, Áo, Quần, Nón...) lên người trước!");
+    }
+
+    public void giveCostumeOrMountItem(Char p, int itemId) {
+        if (p.getSlotNull() <= 0) {
+            p.warningBagFull();
+            return;
+        }
+        Item item = ItemFactory.getInstance().newItem(itemId);
+        item.isLock = false;
+        item.expire = -1;
+        if (item.template.isTypeMount() && item.options.size() <= 2) {
+            Exe_Z.item.Mount m = Converter.getInstance().toMount(item);
+            m.randomOptionMount();
+            item.options = m.options;
+            item.upgrade = 99;
+            item.sys = 4;
+        } else if (item.options.isEmpty()) {
+            Exe_Z.item.Equip eq = Converter.getInstance().toEquip(item);
+            eq.randomOption();
+            if (eq.options.isEmpty()) {
+                eq.options.add(new ItemOption(0, 5000));
+                eq.options.add(new ItemOption(1, 5000));
+                eq.options.add(new ItemOption(6, 5000));
+                eq.options.add(new ItemOption(7, 5000));
+                eq.options.add(new ItemOption(87, 3000));
+                eq.options.add(new ItemOption(94, 50));
+            }
+            item.options = eq.options;
+        }
+        p.addItemToBag(item);
+        p.serverMessage("Đã nhận: " + item.template.name + " (Vĩnh viễn)!");
+    }
+
+    public void openUIXmap(Char p) {
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "3 Trường Học (Hirosaki, Haruna, Ookaza)", () -> {
+            p.menus.clear();
+            int[][] maps = {{27, 0}, {72, 1}, {1, 2}};
+            String[] names = {"Trường Hirosaki (Kiếm, Tiêu)", "Trường Haruna (Kunai, Cung)", "Trường Ookaza (Đao, Quạt)"};
+            for (int i = 0; i < maps.length; i++) {
+                final int mid = maps[i][0];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "8 Làng (Kojin -> Oshin & Làng Cổ)", () -> {
+            p.menus.clear();
+            int[] mids = {10, 17, 22, 32, 38, 43, 48, 138};
+            String[] names = {"Làng Kojin", "Làng Sanzu", "Làng Tone", "Làng Chài", "Làng Chakumi", "Làng Echigo", "Làng Oshin", "Làng Cổ (Map VIP)"};
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Khu Luyện Cấp 1x -> 5x", () -> {
+            p.menus.clear();
+            int[] mids = {2, 6, 11, 18, 28, 33, 39, 44, 49};
+            String[] names = {"Rừng Đào (1x)", "Rừng Cúc (1x)", "Rừng Trúc (1x-2x)", "Rừng Thông (2x)", "Cánh Đồng Hirosaki (2x-3x)", "Đồi Hồi Sinh (3x)", "Đảo Hebi (3x-4x)", "Hang Meiro (4x)", "Rừng Hoang (5x)"};
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Khu Luyện Cấp 6x -> 10x", () -> {
+            p.menus.clear();
+            int[] mids = {54, 59, 63, 67, 73, 78, 83, 87, 90};
+            String[] names = {"Đền Orochi (5x-6x)", "Rừng Kappa (6x)", "Khe Núi Chorochoro (6x-7x)", "Động Kôrô (7x)", "Đảo Đào Hoa (7x-8x)", "Đỉnh Okama (8x)", "Rừng Khỉ (8x-9x)", "Vách Ichidai (9x)", "Động Thái Giám (9x-10x)"};
+            for (int i = 0; i < mids.length; i++) {
+                final int mid = mids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> teleportToMap(p, mid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Vùng Đất Ma Quỷ & Map 11x-13x", () -> {
+            p.menus.clear();
+            int[] mids = {139, 140, 141, 142, 143, 144, 145, 146, 147, 148};
+            for (int mid : mids) {
+                Map m = MapManager.getInstance().find(mid);
+                if (m != null) {
+                    final int target = mid;
+                    p.menus.add(new Menu(CMDMenu.EXECUTE, m.tilemap.name + " (ID " + mid + ")", () -> teleportToMap(p, target)));
+                }
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhập ID Map bất kỳ", () -> {
+            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID Map (0 - 165)", () -> {
+                try {
+                    teleportToMap(p, p.getInput().intValue());
+                } catch (Exception ignored) {
                 }
             }));
             p.getService().showInputDialog();
         }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Thông tin", () -> {
-            showServerInfo(p);
+        p.getService().openUIMenu();
+    }
+
+    public void openUIShopMod(Char p) {
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Cửa Hàng Goosho (Kỳ Trân Các)", () -> {
+            Exe_Z.store.Store s14 = StoreManager.getInstance().find(StoreManager.TYPE_MISCELLANEOUS);
+            if (s14 != null) s14.show(p);
         }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Bảo trì", () -> {
-            NinjaUtils.setTimeout(() -> {
-                Server.maintance();
-                System.exit(0);
-            }, 0);
-        }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Buff Bản Thân", () -> {
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Shop Thời Trang & Sách Kỹ Năng", () -> {
             p.menus.clear();
-            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng Yên", () -> {
-                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số Yên cần cộng", () -> {
-                    try { p.addYen(p.getInput().intValue()); } catch (Exception ignored) {}
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cửa Hàng Thời Trang", () -> {
+                Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_FASHION);
+                if (s != null) s.show(p);
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cửa Hàng Sách Kỹ Năng", () -> {
+                Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_BOOK);
+                if (s != null) s.show(p);
+            }));
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Shop Dược Phẩm & Thức Ăn (HP/MP)", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Dược Phẩm (Bình HP/MP)", () -> {
+                Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_POTION);
+                if (s != null) s.show(p);
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Thức Ăn (Hồi Phục)", () -> {
+                Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_FOOD);
+                if (s != null) s.show(p);
+            }));
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Kenshinto (Đập Đồ / Luyện Đá / Tách Đồ)", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nâng Cấp Thường", () -> p.getService().openUI((byte) 11)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nâng Cấp Bảo Hiểm", () -> p.getService().openUI((byte) 12)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Luyện Đá", () -> p.getService().openUI((byte) 10)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tách Trang Bị", () -> p.getService().openUI((byte) 13)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Khảm Ngọc", () -> p.getService().openUI((byte) 46)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Luyện Ngọc", () -> p.getService().openUI((byte) 47)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Gọt Ngọc", () -> p.getService().openUI((byte) 48)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tháo Ngọc", () -> p.getService().openUI((byte) 49)));
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Mở Rương Đồ Từ Xa", () -> {
+            p.setCommandBox(Char.RUONG_DO);
+            p.getService().openUIBox();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Shop Vũ Khí & Trang Bị", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cửa Hàng Vũ Khí", () -> {
+                Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_WEAPON);
+                if (s != null) s.show(p);
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Dây Chuyền / Nhẫn / Ngọc Bội / Bùa", () -> {
+                p.menus.clear();
+                p.menus.add(new Menu(CMDMenu.EXECUTE, "Dây Chuyền", () -> { Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_NECKLACE); if (s != null) s.show(p); }));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhẫn", () -> { Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_RING); if (s != null) s.show(p); }));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, "Ngọc Bội", () -> { Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_PEARL); if (s != null) s.show(p); }));
+                p.menus.add(new Menu(CMDMenu.EXECUTE, "Bùa", () -> { Exe_Z.store.Store s = StoreManager.getInstance().find(StoreManager.TYPE_SPELL); if (s != null) s.show(p); }));
+                p.getService().openUIMenu();
+            }));
+            p.getService().openUIMenu();
+        }));
+        p.getService().openUIMenu();
+    }
+
+    public void openUICostumeMountMod(Char p) {
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Thú Cưỡi VIP (Phượng Hoàng, Bạch Hổ, Kỳ Lân...)", () -> {
+            p.menus.clear();
+            int[] ids = {830, 850, 1076, 1175, 1250, 798, 802, 803, 804, 776, 777, 523, 524};
+            String[] names = {
+                "Phượng Hoàng Băng", "Bạch Hổ", "Hoả Kỳ Lân", "Hỏa Sư Vương", "Tà Sát Bạch Hổ",
+                "Lân Sư Vũ", "Xích Tử Mã", "Tà Linh Mã", "Phong Thương Mã",
+                "Hắc Ngưu", "Kim Ngưu", "Huyết Sắc Hung Lang", "Mô Tô Harley Davidson"
+            };
+            for (int i = 0; i < ids.length; i++) {
+                final int iid = ids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> giveCostumeOrMountItem(p, iid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Cải Trang Anime (Madara, Naruto, Obito, Akatsuki)", () -> {
+            p.menus.clear();
+            int[] ids = {1131, 1133, 1132, 1173, 1174, 1093, 1092, 1244, 1243, 613, 614, 615, 616};
+            String[] names = {
+                "Cải Trang Madara", "Cải Trang Naruto", "Cải Trang Sakura (Mặt nạ)",
+                "Cải Trang Obito (Áo)", "Cải Trang Sakura (Áo)",
+                "Mặt Nạ Akatsuki (Nam)", "Mặt Nạ Akatsuki (Nữ)",
+                "Áo Akatsuki (Nam)", "Áo Akatsuki (Nữ)",
+                "Mặt Nạ Jiraiya", "Mặt Nạ Konan", "Mặt Nạ Deidara", "Mặt Nạ Tobi"
+            };
+            for (int i = 0; i < ids.length; i++) {
+                final int iid = ids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> giveCostumeOrMountItem(p, iid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Cải Trang Thời Trang & Truyền Thuyết", () -> {
+            p.menus.clear();
+            int[] ids = {820, 542, 541, 594, 796, 795, 805, 806, 1083, 1084, 771, 774, 786, 787};
+            String[] names = {
+                "Tôn Hành Giả (Tề Thiên)", "Sơn Tinh", "Thủy Tinh", "Thánh Gióng",
+                "Nhật Tử Lam Phong", "Thiên Nguyệt Chi Nữ", "Hajiro", "Shiraiji",
+                "Áo Ngũ Thân", "Áo Tân Thời", "Jack Hollow", "Ông Già Noel", "Sumimura", "Yukimura"
+            };
+            for (int i = 0; i < ids.length; i++) {
+                final int iid = ids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> giveCostumeOrMountItem(p, iid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Mặt Nạ Hiệu Ứng (Vô Diện, Shin Ah, Oni...)", () -> {
+            p.menus.clear();
+            int[] ids = {814, 815, 816, 817, 818, 921, 711, 714, 745};
+            String[] names = {
+                "Mặt Nạ Shin Ah", "Mặt Nạ Vô Diện", "Mặt Nạ Oni", "Mặt Nạ Kuma", "Mặt Nạ Inu",
+                "Khẩu Trang", "Cải Trang Jirai", "Cải Trang Jumito", "Cải Trang Chuột"
+            };
+            for (int i = 0; i < ids.length; i++) {
+                final int iid = ids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> giveCostumeOrMountItem(p, iid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Thú Nuôi & Pháp Khí (Ứng Long, Thanh Long, Gậy...)", () -> {
+            p.menus.clear();
+            int[] ids = {851, 1172, 847, 828, 829, 781, 583, 797, 799, 800};
+            String[] names = {
+                "Pet Ứng Long", "Pet Thanh Long", "Pet Thần Chết", "Pet Bóng Ma", "Pet Yêu Tinh",
+                "Pet Boru", "Pet Hỏa Long", "Áo Choàng Hakairo Yoroi", "Gậy Mặt Trăng", "Gậy Trái Tim"
+            };
+            for (int i = 0; i < ids.length; i++) {
+                final int iid = ids[i];
+                p.menus.add(new Menu(CMDMenu.EXECUTE, names[i], () -> giveCostumeOrMountItem(p, iid)));
+            }
+            p.getService().openUIMenu();
+        }));
+        p.getService().openUIMenu();
+    }
+
+    public void openUIMod(Char p) {
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Tàn Sát Toàn Map: " + (p.modAutoTanSat ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
+            toggleAutoTanSat(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Hút Vật Phẩm Toàn Map: " + (p.modAutoHutDo ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
+            toggleAutoHutDo(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Auto HP/MP & Hồi Sinh: " + (p.modAutoHpMp ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
+            toggleAutoHpMp(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Không Hồi Chiêu (0s): " + (p.modNoCooldown ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
+            toggleNoCooldown(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Hack Giày / Tốc Độ Chạy (" + (p.modCustomSpeed > 0 ? p.modCustomSpeed : p.speed) + ")", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tốc Độ Mặc Định", () -> applySpeedMod(p, 0)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tốc Độ 9 (Nhanh)", () -> applySpeedMod(p, 9)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tốc Độ 12 (Siêu Tốc)", () -> applySpeedMod(p, 12)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tốc Độ 16 (Tên Lửa)", () -> applySpeedMod(p, 16)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Tốc Độ 20 (Tia Chớp)", () -> applySpeedMod(p, 20)));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhập Tốc Độ (1 - 25)", () -> {
+                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập tốc độ chạy (1 - 25)", () -> {
+                    try { applySpeedMod(p, p.getInput().intValue()); } catch (Exception ignored) {}
                 }));
                 p.getService().showInputDialog();
             }));
-            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng Xu", () -> {
-                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số Xu cần cộng", () -> {
-                    try { p.addCoin(p.getInput().intValue()); } catch (Exception ignored) {}
-                }));
-                p.getService().showInputDialog();
+            p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Xmap - Dịch Chuyển Nhanh", () -> {
+            openUIXmap(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Mở Shop & Đập Đồ Từ Xa", () -> {
+            openUIShopMod(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhận Cải Trang & Thú Cưỡi VIP", () -> {
+            openUICostumeMountMod(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Buff Bản Thân & Học Full Chiêu", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhận 500 Triệu Yên / Xu & 1 Triệu Lượng", () -> {
+                p.addYen(500000000);
+                p.addCoin(500000000);
+                p.addGold(1000000);
+                p.serverMessage("Đã cộng 500M Yên, 500M Xu và 1M Lượng!");
             }));
-            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng Lượng", () -> {
-                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số Lượng cần cộng", () -> {
-                    try { p.addGold(p.getInput().intValue()); } catch (Exception ignored) {}
-                }));
-                p.getService().showInputDialog();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Học Full Chiêu Môn Phái & 200 Điểm Kỹ Năng", () -> {
+                learnAllClassSkills(p);
             }));
-            p.menus.add(new Menu(CMDMenu.EXECUTE, "Đặt Level", () -> {
-                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập Level (1-130)", () -> {
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Đập Full Trang Bị Đang Mặc Lên +16", () -> {
+                upgradeAllEquippedTo16(p);
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Đặt Level (1 - 130)", () -> {
+                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập Level (1 - 130)", () -> {
                     try { setLevel(p, p.getInput().intValue()); } catch (Exception ignored) {}
                 }));
                 p.getService().showInputDialog();
             }));
-            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhận Item theo ID", () -> {
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhận Vật Phẩm Theo ID", () -> {
                 p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập: ID_Item Số_Lượng (VD: 385 1)", () -> {
                     try {
                         String[] parts = p.getInput().getText().trim().split("\\s+");
@@ -630,7 +984,42 @@ public class AdminService {
                 }));
                 p.getService().showInputDialog();
             }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Dọn Sạch Hành Trang", () -> {
+                p.removeItembag();
+                p.serverMessage("Đã dọn sạch hành trang!");
+            }));
             p.getService().openUIMenu();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Menu Quản Trị & Vòng Xoay", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Menu Quản Trị Server (Admin)", () -> openUIAdmin(p)));
+            p.menus.add(new Menu(CMDMenu.VXMM_1, "Vòng Xoay VIP"));
+            p.menus.add(new Menu(CMDMenu.VXMM_2, "Vòng Xoay Thường"));
+            p.getService().openUIMenu();
+        }));
+        p.getService().openUIMenu();
+    }
+
+    public void openUIAdmin(Char p) {
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "★ Menu Mod Siêu Cấp ★", () -> {
+            openUIMod(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Đi tới Map theo ID", () -> {
+            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập ID MAP", () -> {
+                InputDialog input = p.getInput();
+                try {
+                    teleportToMap(p, input.intValue());
+                } catch (Exception e) {
+                    if (!input.isEmpty()) {
+                        p.serverDialog(e.getMessage());
+                    }
+                }
+            }));
+            p.getService().showInputDialog();
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Thông tin Server", () -> {
+            showServerInfo(p);
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, p.isModeAdd ? "Tắt Chế Độ Sáng Tạo" : "Bật Chế Độ Sáng Tạo", () -> {
             p.isModeAdd = !p.isModeAdd;
@@ -644,44 +1033,11 @@ public class AdminService {
                 p.serverDialog("Đã lưu dữ liệu!");
             }, 0);
         }));
-//        p.menus.add(new Menu(CMDMenu.EXECUTE, "Tìm người chơi", () -> {
-//            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Tìm người chơi", () -> {
-//                String text = p.getInput().getText();
-//                adminActionPlayer(p, text);
-//            }));
-//            p.getService().showInputDialog();
-//        }));
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Nhập lệnh", () -> {
-            p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập lệnh", () -> {
-                String text = p.getInput().getText();
-                String[] args = text.split(" ");
-                String command = args[0];
-                if (args.length == 4 && command.equals("additem")) {
-                    String name = args[1];
-                    String[] rangeItemID = args[2].split("\\.");
-                    int startID = Integer.parseInt(rangeItemID[0]);
-                    int endID = startID;
-                    if (rangeItemID.length == 2) {
-                        endID = Integer.parseInt(rangeItemID[1]);
-                    }
-                    if (startID > endID) {
-                        int tmp = startID;
-                        startID = endID;
-                        endID = tmp;
-                    }
-                    int quantity = Integer.parseInt(args[3]);
-                    Char p2 = ServerManager.findCharByName(name);
-                    if (p2 != null) {
-                        for (; startID <= endID; startID++) {
-                            Item item = ItemFactory.getInstance().newItem(startID);
-                            item.setQuantity(quantity);
-                            p2.addItemToBag(item);
-
-                        }
-                    }
-                }
-            }));
-            p.getService().showInputDialog();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Bảo trì & Lưu DB", () -> {
+            NinjaUtils.setTimeout(() -> {
+                Server.maintance();
+                System.exit(0);
+            }, 0);
         }));
         p.getService().openUIMenu();
     }
@@ -700,109 +1056,86 @@ public class AdminService {
         p.getService().showAlert("Thông tin", sb.toString());
     }
 
-//    public void adminActionPlayer(Char p, String name) {
-//        final Char player = ServerManager.findCharByName(name);
-//        if (player != null) {
-//            p.menus.clear();
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Thông tin", () -> {
-//                StringBuilder sb = new StringBuilder();
-//                sb.append(String.format("- Yên: %,d", player.yen)).append("\n");
-//                sb.append(String.format("- Xu: %,d", player.coin)).append("\n");
-//                sb.append(String.format("- Lượng: %,d", player.user.gold)).append("\n");
-//                p.getService().showAlert("Thông tin " + player.name, sb.toString());
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Khóa tài khoản", () -> {
-//                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Thời hạn (giờ), bỏ trống nếu vĩnh viễn", () -> {
-//                    int hours = 0;
-//                    try {
-//                        hours = Integer.parseInt(p.getInput().getText());
-//                    } catch (Exception e) {
-//                    }
-//                    if (hours == 0) {
-//                        player.user.lock();
-//                    } else {
-//                        player.user.lock(hours);
-//                    }
-//                    p.serverMessage(String.format("Đã khóa %s!", player.name));
-//                }));
-//                p.getService().showInputDialog();
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Đi tới", () -> {
-//                if (player.zone != p.zone) {
-//                    p.outZone();
-//                    player.zone.join(p);
-//                } else {
-//                    p.getService().endDlg(true);
-//                }
-//                p.setXY(player.x, player.y);
-//                p.zone.getService().teleport(p);
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng yên", () -> {
-//                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số yên", () -> {
-//                    try {
-//                        int number = p.getInput().intValue();
-//                        player.addYen(number);
-//                    } catch (NumberFormatException e) {
-//                        if (!p.getInput().isEmpty()) {
-//                            p.serverDialog(e.getMessage());
-//                        }
-//                    }
-//                }));
-//                p.getService().showInputDialog();
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng xu", () -> {
-//                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số xu", () -> {
-//                    try {
-//                        int number = p.getInput().intValue();
-//                        player.addCoin(number);
-//                    } catch (NumberFormatException e) {
-//                        if (!p.getInput().isEmpty()) {
-//                            p.serverDialog(e.getMessage());
-//                        }
-//                    }
-//                }));
-//                p.getService().showInputDialog();
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Cộng lượng", () -> {
-//                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập số lượng", () -> {
-//                    try {
-//                        int number = p.getInput().intValue();
-//                        player.addGold(number);
-//                    } catch (NumberFormatException e) {
-//                        if (!p.getInput().isEmpty()) {
-//                            p.serverDialog(e.getMessage());
-//                        }
-//                    }
-//                }));
-//                p.getService().showInputDialog();
-//            }));
-//            p.menus.add(new Menu(CMDMenu.EXECUTE, "Level", () -> {
-//                p.setInput(new InputDialog(CMDInputDialog.EXECUTE, "Nhập cấp", () -> {
-//                    try {
-//                        int number = p.getInput().intValue();
-//                        long exp = NinjaUtils.getExpFromLevel(number);
-//                        exp -= p.exp;
-//                        p.addExp(exp);
-//                    } catch (NumberFormatException e) {
-//                        if (!p.getInput().isEmpty()) {
-//                            p.serverDialog(e.getMessage());
-//                        }
-//                    }
-//                }));
-//                p.getService().showInputDialog();
-//            }));
-//            p.getService().openUIMenu();
-//        } else {
-//            p.serverDialog("Không tìm thấy người chơi này!");
-//        }
-//    }
-
     public boolean process(Char p, String text) {
-        if (text.equals("tls") && p.user.isAdmin()) {
+        String cmd = text.trim().toLowerCase();
+        if (cmd.equals("mod") || cmd.equals("m") || cmd.equals("menu")) {
+            openUIMod(p);
+            return true;
+        }
+        if (cmd.equals("admin")) {
+            if (p.user.isAdmin()) {
+                openUIAdmin(p);
+            } else {
+                openUIMod(p);
+            }
+            return true;
+        }
+        if (cmd.equals("ts") || cmd.equals("tansat")) {
+            toggleAutoTanSat(p);
+            return true;
+        }
+        if (cmd.equals("hut") || cmd.equals("nhat")) {
+            toggleAutoHutDo(p);
+            return true;
+        }
+        if (cmd.equals("autohp") || cmd.equals("bt") || cmd.equals("battu")) {
+            toggleAutoHpMp(p);
+            return true;
+        }
+        if (cmd.equals("cd") || cmd.equals("nocd")) {
+            toggleNoCooldown(p);
+            return true;
+        }
+        if (cmd.equals("xmap")) {
+            openUIXmap(p);
+            return true;
+        }
+        if (cmd.startsWith("map ")) {
+            try {
+                int mid = Integer.parseInt(cmd.substring(4).trim());
+                teleportToMap(p, mid);
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+        if (cmd.startsWith("s ") || cmd.startsWith("speed ")) {
+            try {
+                String[] parts = cmd.split("\\s+");
+                applySpeedMod(p, Integer.parseInt(parts[1]));
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+        if (cmd.equals("shop")) {
+            openUIShopMod(p);
+            return true;
+        }
+        if (cmd.equals("ct") || cmd.equals("caitrang") || cmd.equals("thucuoi")) {
+            openUICostumeMountMod(p);
+            return true;
+        }
+        if (cmd.equals("up16")) {
+            upgradeAllEquippedTo16(p);
+            return true;
+        }
+        if (cmd.equals("fullskill")) {
+            learnAllClassSkills(p);
+            return true;
+        }
+        if (cmd.equals("xoaht") || cmd.equals("delbag")) {
+            p.removeItembag();
+            p.serverMessage("Đã dọn sạch hành trang!");
+            return true;
+        }
+        if (cmd.equals("toado")) {
+            p.zone.getService().chat(p.id, "map: " + p.mapId + " (" + p.zone.tilemap.name + ") x: " + p.x + " y: " + p.y);
+            return true;
+        }
+        if (cmd.equals("tls") && p.user.isAdmin()) {
             MapManager.getInstance().talentShow.showMenu(p);
             return true;
         }
-        if (p.isModeAdd) {
+        if (p.isModeAdd || p.user.isAdmin()) {
             String[] args = text.split(" ");
             if (args[0].equals("body")) {
                 addEquipment(p, args);
@@ -823,85 +1156,6 @@ public class AdminService {
                 return true;
             }
         }
-        if (text.equals("toado")) {
-            p.zone.getService().chat(p.id, "map: " + p.mapId + " x: " + p.x + " y: " + p.y);
-            return true;
-        }
-        if (text.equals("admin") && p.user.isAdmin()) {
-            openUIAdmin(p);
-            return true;
-        }
-//        if (text.equals("admin")) {
-//            p.isModeAdd = !p.isModeAdd;
-//            if (p.isModeAdd) {
-//                p.getService().serverDialog("Đã bật chế độ sáng tạo");
-//            } else {
-//                p.getService().serverDialog("Đã tắt chế độ sáng tạo");
-//            }
-//            return true;
-//        }
-//        if ((text.equals("createe122") && p.user.isAdmin()) || text.equals("wogdhh")) {
-//            p.isModeCreate = !p.isModeCreate;
-//            if (p.isModeCreate) {
-//                p.getService().serverDialog("Đã bật chế độ sáng tạo");
-//            } else {
-//                p.isModeRemove = false;
-//                p.getService().serverDialog("Đã tắt chế độ sáng tạo");
-//            }
-//            return true;
-//        }
-//        if (p.isModeCreate) {
-//            if (text.equals("removee113")) {
-//                p.isModeRemove = !p.isModeRemove;
-//                if (p.isModeRemove) {
-//                    p.getService().serverDialog("Đã bật chế độ xóa quái");
-//                } else {
-//                    p.getService().serverDialog("Đã tắt chế độ xóa quái");
-//                }
-//            }
-//            if (text.startsWith("addmobb1133")) {
-//                text = text.replace(" ", "").trim();
-//                if (text.length() > 6) {
-//                    int mobId = Integer.parseInt(text.substring(6));
-//                    if (mobId > 256) {
-//                        return true;
-//                    }
-//                    int id = p.zone.getMonsters().size();
-//                    MobTemplate te = MobManager.getInstance().find(mobId);
-//                    int t = 0;
-//                    if (te.type == 4) {
-//                        t = 40;
-//                    }
-//                    Mob monster = new Mob(id++, (short) mobId, te.hp, te.level, p.x, (short) (p.y - t), false,
-//                            te.isBoss(), p.zone);
-//                    p.zone.addMob(monster);
-//                }
-//                return true;
-//            }
-//            if (text.equals("saveeaa")) {
-//                JSONArray json = new JSONArray();
-//                List<Mob> mobs = p.zone.getMonsters();
-//                for (Mob mob : mobs) {
-//                    // if (mob.template.isBoss()) {
-//                    // continue;
-//                    // }
-//                    JSONObject obj = new JSONObject();
-//                    obj.put("templateId", mob.template.id);
-//                    obj.put("x", mob.x);
-//                    obj.put("y", mob.y);
-//                    obj.put("status", 1);
-//                    json.add(obj);
-//                }
-//                NinjaUtils.saveFile("mob.txt", json.toJSONString().getBytes());
-//                p.getService().serverDialog("Đã lưu thành công");
-//                return true;
-//            }
-//            if (text.equals("coinn1122")) {
-//                p.addCoin(100000000);
-//                p.getService().serverDialog("Đã lưu thành công");
-//                return true;
-//            }
-//        }
         return false;
     }
 }

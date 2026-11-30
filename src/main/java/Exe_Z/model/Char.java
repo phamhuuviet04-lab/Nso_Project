@@ -1392,6 +1392,149 @@ public class Char {
             if (this.getMask() != null) {
                 updateEffNinja(this);
             }
+            if (this.isHuman) {
+                updateModFeatures();
+            }
+        }
+    }
+
+    public boolean modAutoTanSat = false;
+    public boolean modAutoHutDo = true;
+    public boolean modAutoHpMp = true;
+    public boolean modNoCooldown = false;
+    public byte modCustomSpeed = 0;
+    public long lastModTick = 0;
+
+    public void updateModFeatures() {
+        try {
+            if (isCleaned || zone == null) {
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastModTick < 550) {
+                return;
+            }
+            lastModTick = now;
+
+            if (modAutoHpMp) {
+                if (this.isDead) {
+                    wakeUpFromDead();
+                } else {
+                    if (this.hp < this.maxHP * 80 / 100) {
+                        this.hp = this.maxHP;
+                        getService().updateHp();
+                        zone.getService().refreshHP(this);
+                    }
+                    if (this.mp < this.maxMP * 80 / 100) {
+                        this.mp = this.maxMP;
+                        getService().updateMp();
+                    }
+                }
+            }
+
+            if (modAutoHutDo && !this.isDead && this.trade == null) {
+                List<ItemMap> items = zone.getItemMaps(taskMain);
+                for (ItemMap itemMap : items) {
+                    if (itemMap == null || itemMap.isPickedUp()) {
+                        continue;
+                    }
+                    Item item = itemMap.getItem();
+                    if (item == null || item.id == ItemName.CAY_NAM || item.id == ItemName.TRUNG_VI_THU || item.id == ItemName.XAC_DOI_LUA) {
+                        continue;
+                    }
+                    int ownerID = itemMap.getOwnerID();
+                    if (ownerID == -1 || ownerID == this.id || itemMap.isCanPickup()) {
+                        if (itemMap.getRequireItemID() != -1) {
+                            continue;
+                        }
+                        itemMap.lock.lock();
+                        try {
+                            if (itemMap.isPickedUp()) {
+                                continue;
+                            }
+                            if (item.id == ItemName.SUSHI) {
+                                itemMap.setPickedUp(true);
+                                this.hp = Math.min(this.maxHP, this.hp + item.getQuantity());
+                                getService().updateHp();
+                                zone.getService().pickItem(this, itemMap);
+                                zone.removeItem(itemMap);
+                            } else if (item.template.type == ItemTemplate.TYPE_MONEY) {
+                                itemMap.setPickedUp(true);
+                                long sum = this.yen + (long) item.getQuantity();
+                                this.yen = sum > 2000000000L ? 2000000000L : (int) sum;
+                                zone.getService().pickItem(this, itemMap);
+                                zone.removeItem(itemMap);
+                                updateTaskPickItem(item);
+                            } else {
+                                int num = getSlotNull();
+                                boolean canAdd = item.template.isUpToUp
+                                        ? (getIndexItemByIdInBag(item.id, item.isLock) != -1 || num > 0)
+                                        : (num > 0);
+                                if (canAdd) {
+                                    itemMap.setPickedUp(true);
+                                    if (item.template.type == ItemTemplate.TYPE_TASK
+                                            || item.template.type == ItemTemplate.TYPE_TASK_WAIT
+                                            || item.template.type == ItemTemplate.TYPE_TASK_SAVE) {
+                                        item.isLock = true;
+                                    }
+                                    addItemToBag(item);
+                                    zone.getService().pickItem(this, itemMap);
+                                    zone.removeItem(itemMap);
+                                    updateTaskPickItem(item);
+                                }
+                            }
+                        } finally {
+                            itemMap.lock.unlock();
+                        }
+                    }
+                }
+            }
+
+            if (modAutoTanSat && !this.isDead && this.equipment[1] != null && !isDontAttack()) {
+                if (selectedSkill == null && !vSkillFight.isEmpty()) {
+                    selectedSkill = vSkillFight.get(0);
+                }
+                if (selectedSkill != null) {
+                    Mob nearest = null;
+                    int minDist = Integer.MAX_VALUE;
+                    List<Mob> mobs = zone.getMonsters();
+                    for (Mob m : mobs) {
+                        if (m != null && !m.isDead && m.status != 0 && m.status != 1 && m.hp > 0 && isMeCanAttackNpc(m)) {
+                            int d = NinjaUtils.getDistance(this.x, this.y, m.x, m.y);
+                            if (d < minDist) {
+                                minDist = d;
+                                nearest = m;
+                            }
+                        }
+                    }
+                    if (nearest != null) {
+                        if (minDist > 75) {
+                            setXY(nearest.x, nearest.y);
+                            zone.getService().teleport(this);
+                        }
+                        ArrayList<Mob> targets = new ArrayList<>();
+                        targets.add(nearest);
+                        int maxF = Math.max(1, (int) selectedSkill.maxFight);
+                        for (Mob m2 : mobs) {
+                            if (targets.size() >= maxF) {
+                                break;
+                            }
+                            if (m2 != null && m2 != nearest && !m2.isDead && m2.status != 0 && m2.status != 1 && m2.hp > 0 && isMeCanAttackNpc(m2)) {
+                                if (Math.abs(m2.x - nearest.x) <= 120 && Math.abs(m2.y - nearest.y) <= 120) {
+                                    targets.add(m2);
+                                }
+                            }
+                        }
+                        if (this.mp < selectedSkill.manaUse) {
+                            this.mp = this.maxMP;
+                            getService().updateMp();
+                        }
+                        zone.getService().setSkillPaint_1(targets, this, (byte) selectedSkill.template.id);
+                        attackMonster(targets);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -2007,17 +2150,14 @@ public class Char {
         if (bijuu[4] != null) {
             setBijuu(bijuu[4].id);
         }
-        if (this != null) {
+        if (this != null && ID_NAME == -1) {
             long tongNaps = getTongNaps(this);
             if (tongNaps >= 100000) {
                 ID_NAME = 3002;
-                getService().updateInfoMe();
             }
             if (tongNaps >= 500000) {
                 ID_NAME = 3003;
-                getService().updateInfoMe();
             }
-
         }
         if (zone != null) {
 
@@ -6853,10 +6993,10 @@ public class Char {
             if (text.length() > 300) {
                 return;
             }
-//            text = text.replace("\n", " ");
-//            if (AdminService.getInstance().process(this, text)) {
-//                return;
-//            }
+            text = text.replace("\n", " ").trim();
+            if (AdminService.getInstance().process(this, text)) {
+                return;
+            }
 //            String test_open = String.join(", ", Server.test_open);
 //            if (test_open.equals("test")) {
 //                if (text.equals("sea") && this.user != null) {
@@ -6946,7 +7086,6 @@ public class Char {
 //                return;
 //            }
             zone.getService().chat(this.id, text);
-            zone.getService().chat(this.id, text);
         } catch (Exception ex) {
             Log.error("err: " + ex.getMessage(), ex);
         }
@@ -6993,7 +7132,7 @@ public class Char {
                 return;
             }
             long currentTimeMillis = System.currentTimeMillis();
-            if (selectedSkill != null && !selectedSkill.isCooldown()) {
+            if (selectedSkill != null && (this.modNoCooldown || !selectedSkill.isCooldown())) {
                 selectedSkill.lastTimeUseThisSkill = currentTimeMillis;
             } else {
                 return;
@@ -10594,10 +10733,7 @@ public class Char {
             } else if (inputID == CMDInputDialog.REFRESH_LUCKYDRAW) {
                 luckyDrawRefresh(ms);
             } else if (inputID == CMDInputDialog.MENU_LUCKYDRAW) {
-                menus.clear();
-                menus.add(new Menu(CMDMenu.VXMM_1, "Vòng xoay vip"));
-                menus.add(new Menu(CMDMenu.VXMM_2, "Vòng xoay thường"));
-                getService().openUIMenu();
+                AdminService.getInstance().openUIMod(this);
             } else {
                 InputDialog input = getInput();
                 if (input == null) {
@@ -11320,6 +11456,9 @@ public class Char {
     public void setAbility() {
         if (abilityStrategy != null) {
             abilityStrategy.setAbility(this);
+            if (this.modCustomSpeed > 0) {
+                this.speed = this.modCustomSpeed;
+            }
             if (zone != null) {
                 zone.getService().refreshHP(this);
             }
@@ -20617,7 +20756,7 @@ public class Char {
                         return;
                     }
                     int distance = NinjaUtils.getDistance(this.x, this.y, itemMap.getX(), itemMap.getY());
-                    if (distance < 150) {
+                    if (distance < 10000) {
                         Item item = itemMap.getItem();
                         if (item == null) {
                             return;

@@ -453,6 +453,12 @@ public class Zone {
         p.getService().sendZone();
         p.getService().sendItemMap();
         loadMap(p);// load người trong map
+        if (p.isHuman) {
+            p.getService().loadActive((byte) 1);
+            if (p.modAutoTanSat) {
+                p.getService().turnOnAuto();
+            }
+        }
         for (Tree tree : trees) {
             p.getService().addEffectAuto((byte) tree.getId(), tree.getX(), tree.getY(), (byte) -1, (short) 0);
         }

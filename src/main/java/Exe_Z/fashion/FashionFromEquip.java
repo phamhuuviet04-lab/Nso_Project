@@ -51,11 +51,11 @@ public class FashionFromEquip implements FashionStrategy {
         if (eMatNa != null || maskI != null) {
             int id = -1;
             if (eMatNa != null) {
-                owner.head = eMatNa.template.part;
+                owner.head = eMatNa.template.part > 0 ? eMatNa.template.part : owner.original_head;
                 id = eMatNa.id;
             }
             if (maskI != null) {
-                owner.head = maskI.template.part;
+                owner.head = maskI.template.part > 0 ? maskI.template.part : owner.original_head;
                 id = maskI.id;
                 if (id == ItemName.AKATSUKI_NAM || id == ItemName.AKATSUKI_NU) {
                     owner.head = owner.original_head;
@@ -219,10 +219,12 @@ public class FashionFromEquip implements FashionStrategy {
 
                     case 132:
                         owner.ID_BODY = 133;
+                        owner.ID_LEG = 134;
                         break;
 
                     case 141:
                         owner.ID_BODY = 142;
+                        owner.ID_LEG = 143;
                         break;
 
                     case 174:
@@ -233,6 +235,14 @@ public class FashionFromEquip implements FashionStrategy {
                     case 177:
                         owner.ID_BODY = 178;
                         owner.ID_LEG = 179;
+                        break;
+                    case 180:
+                        owner.ID_BODY = 181;
+                        owner.ID_LEG = 182;
+                        break;
+                    case 183:
+                        owner.ID_BODY = 184;
+                        owner.ID_LEG = 185;
                         break;
                     case 230:
                         owner.ID_BODY = 231;
@@ -245,6 +255,10 @@ public class FashionFromEquip implements FashionStrategy {
                 }
             }
 
+        } else if (owner.fashion[0] != null && owner.fashion[0].template.fashion == 67) {
+            owner.ID_HAIR = 67;
+            owner.ID_BODY = 68;
+            owner.ID_LEG = 69;
         } else if (maskI == null
                 || (maskI.id != ItemName.AKATSUKI_NAM && maskI.id != ItemName.AKATSUKI_NU)) {
             owner.ID_HAIR = -1;
@@ -261,6 +275,9 @@ public class FashionFromEquip implements FashionStrategy {
                 owner.coat = (short) eAoChoang.id;
                 owner.ID_PP = -1;
             }
+        } else if (owner.fashion[ItemTemplate.TYPE_AOCHOANG] != null && owner.fashion[ItemTemplate.TYPE_AOCHOANG].template.fashion > -1) {
+            owner.ID_PP = owner.fashion[ItemTemplate.TYPE_AOCHOANG].template.fashion;
+            owner.coat = -1;
         } else {
             owner.coat = -1;
             owner.ID_PP = -1;
@@ -297,9 +314,11 @@ public class FashionFromEquip implements FashionStrategy {
                 owner.ID_WEA_PONE = -1;
             }
         }
-        if (owner.fashion[2] == null) {
-            Equip Ao = owner.equipment[ItemTemplate.TYPE_AO ];
-            if (Ao != null ) {
+        boolean hasMaskOrHatFullCostume = (maskI != null && (maskI.id == ItemName.AKATSUKI_NAM || maskI.id == ItemName.AKATSUKI_NU))
+                || (owner.fashion[0] != null && owner.fashion[0].template.fashion == 67);
+        if (owner.fashion[2] == null && !hasMaskOrHatFullCostume) {
+            Equip Ao = owner.equipment[ItemTemplate.TYPE_AO];
+            if (Ao != null) {
                 short idFashion = Ao.template.fashion;
                 if (idFashion > -1) {
                     owner.ID_BODY = idFashion;
@@ -309,18 +328,18 @@ public class FashionFromEquip implements FashionStrategy {
             } else {
                 owner.ID_BODY = -1;
             }
-            Equip Quan = owner.equipment[ItemTemplate.TYPE_QUAN] ;
+            Equip Quan = owner.equipment[ItemTemplate.TYPE_QUAN];
             if (Quan != null) {
                 short idFashion = Quan.template.fashion;
                 if (idFashion > -1) {
                     owner.ID_LEG = idFashion;
                 } else {
-                    owner.ID_BODY = -1;
+                    owner.ID_LEG = -1;
                 }
             } else {
                 owner.ID_LEG = -1;
             }
-            if (owner.ID_BODY != -1 && owner.ID_LEG != -1) {
+            if (owner.ID_BODY != -1 && owner.ID_LEG != -1 && Ao != null) {
                 owner.ID_HAIR = (short) (Ao.template.fashion - 1);
             }
         }
@@ -329,6 +348,8 @@ public class FashionFromEquip implements FashionStrategy {
             short idFashion = mount.template.fashion;
             if (idFashion > -1) {
                 owner.ID_HORSE = idFashion;
+            } else {
+                owner.ID_HORSE = -1;
             }
         } else {
             owner.ID_HORSE = -1;

@@ -61,8 +61,11 @@ import Exe_Z.item.ItemTemplate;
 import Exe_Z.map.world.World;
 import Exe_Z.mob.MobManager;
 import Exe_Z.model.Card;
+import Exe_Z.model.Clazz;
 import Exe_Z.model.LinhAn;
 import Exe_Z.server.GameData;
+import Exe_Z.skill.SkillOptionTemplate;
+import Exe_Z.skill.SkillTemplate;
 import Exe_Z.task.TaskTemplate;
 import Exe_Z.thiendia.Ranking;
 import Exe_Z.util.Log;
@@ -467,8 +470,8 @@ public class Service extends AbsService {
     public void turnOnAuto() {
         try {
             int range = player.getRange();
-            if (range <= 0) {
-                range = 1000;
+            if (range <= 360) {
+                range = 10000;
             }
             Message mss = new Message(CMD.AUTO_ATTACK_MOVE);
             DataOutputStream ds = mss.writer();
@@ -479,6 +482,71 @@ public class Service extends AbsService {
             mss.cleanup();
         } catch (IOException ex) {
             Log.error("turnOnAuto err: " + ex.getMessage(), ex);
+        }
+    }
+
+    public void loadActive(byte active) {
+        if (session == null) return;
+        try {
+            Message ms = messageNotMap(CMD.ME_LOAD_ACTIVE);
+            DataOutputStream ds = ms.writer();
+            ds.writeByte(active);
+            ds.flush();
+            sendMessage(ms);
+            ms.cleanup();
+        } catch (Exception ex) {
+            Log.error("loadActive err: " + ex.getMessage(), ex);
+        }
+    }
+
+    public void sendSkillCooldownMod(boolean noCooldown) {
+        if (session == null) return;
+        try {
+            Message ms = messageNotMap(CMD.UPDATE_SKILL);
+            DataOutputStream dos = ms.writer();
+            dos.writeByte(Config.getInstance().getSkillVersion());
+            List<SkillOptionTemplate> optionTemplates = GameData.getInstance().getOptionTemplates();
+            dos.writeByte(optionTemplates.size());
+            for (SkillOptionTemplate optionTemplate : optionTemplates) {
+                dos.writeUTF(optionTemplate.name);
+            }
+            List<Clazz> clazzs = GameData.getInstance().getClazzs();
+            dos.writeByte(clazzs.size());
+            for (Clazz clazz : clazzs) {
+                List<SkillTemplate> templates = clazz.getSkillTemplates();
+                dos.writeUTF(clazz.getName());
+                dos.writeByte(templates.size());
+                for (SkillTemplate template : templates) {
+                    dos.writeByte(template.id);
+                    dos.writeUTF(template.name);
+                    dos.writeByte(template.maxPoint);
+                    dos.writeByte(template.type);
+                    dos.writeShort(template.iconId);
+                    dos.writeUTF(template.description);
+                    dos.writeByte(template.skills.size());
+                    for (Skill skill : template.skills) {
+                        dos.writeShort(skill.id);
+                        dos.writeByte(skill.point);
+                        dos.writeByte(skill.level);
+                        dos.writeShort(noCooldown ? 0 : skill.manaUse);
+                        dos.writeInt(noCooldown ? 120 : skill.coolDown);
+                        dos.writeShort(skill.dx);
+                        dos.writeShort(skill.dy);
+                        dos.writeByte(skill.maxFight);
+                        dos.writeByte(skill.options.length);
+                        for (Exe_Z.option.SkillOption option : skill.options) {
+                            dos.writeShort(option.param);
+                            dos.writeByte(option.optionTemplate.id);
+                        }
+                    }
+                }
+            }
+            dos.flush();
+            sendMessage(ms);
+            ms.cleanup();
+            loadSkill();
+        } catch (Exception ex) {
+            Log.error("sendSkillCooldownMod err: " + ex.getMessage(), ex);
         }
     }
 
@@ -1904,11 +1972,22 @@ public class Service extends AbsService {
     public void sendImgEffect(Message msg) {
         try {
             short id = msg.reader().readShort();
-            byte[] ab = GameData.getInstance().loadFile("Data/Img/Effect/" + session.zoomLevel + "/" + id + ".png");
+            int z = session.zoomLevel;
+            byte[] ab = GameData.getInstance().loadFile("Data/Img/Effect/" + z + "/" + id + ".png");
+            if (ab == null || ab.length == 0) {
+                for (int fallback = 2; fallback <= 4; fallback++) {
+                    if (fallback == z) continue;
+                    ab = GameData.getInstance().loadFile("Data/Img/Effect/" + fallback + "/" + id + ".png");
+                    if (ab != null && ab.length > 0) break;
+                }
+            }
+            if (ab == null || ab.length == 0) {
+                return;
+            }
             Message ms = new Message(CMD.GET_EFFECT);
             DataOutputStream ds = ms.writer();
             ds.writeByte(1);
-            ds.writeByte(id);
+            ds.writeShort(id);
             ds.writeInt(ab.length);
             ds.write(ab);
             ds.flush();
@@ -1928,7 +2007,7 @@ public class Service extends AbsService {
                 Message ms = new Message(CMD.GET_EFFECT);
                 DataOutputStream ds = ms.writer();
                 ds.writeByte(2);
-                ds.writeByte(id);
+                ds.writeShort(id);
                 ds.writeShort(data.length);
                 ds.write(data);
                 ds.flush();
