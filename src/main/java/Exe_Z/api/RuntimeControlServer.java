@@ -112,9 +112,10 @@ public final class RuntimeControlServer {
                     return thread;
                 }));
                 panelServer.start();
-                System.out.println("NSO Web Admin Panel listening on http://127.0.0.1:18080");
+                System.out.println("NSO Web Admin Panel listening on http://0.0.0.0:18080");
             } catch (IOException ignored) {
                 panelServer = null;
+                System.err.println("NSO Web Admin Panel: cong 18080 dang bi chiem (" + ignored.getMessage() + "), dung tam http://<IP>:" + controlPort);
             }
         }
     }
@@ -152,6 +153,9 @@ public final class RuntimeControlServer {
             String path = exchange.getRequestURI().getPath();
             if (path.equals("/") || path.equals("/index.html")) {
                 File f = new File("admin-panel/public/index.html");
+                if (!f.isFile()) {
+                    f = new File("Data/panel/index.html");
+                }
                 if (!f.isFile()) {
                     f = new File("data/panel/index.html");
                 }

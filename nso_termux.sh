@@ -215,7 +215,11 @@ status() {
     hr ├ ┤
     kv "Game" "${W}${B}127.0.0.1:14444${C0}"
     [ -n "$ip" ] && kv "Wifi" "${W}$ip:14444${C0}"
-    kv "Panel" "${CY}http://127.0.0.1:18080${C0}"
+    if [ -n "$ip" ]; then
+        kv "Panel" "${CY}http://$ip:18080${C0}"
+    else
+        kv "Panel" "${CY}http://127.0.0.1:18080${C0}"
+    fi
     kv "Admin" "${W}TK: 1 / MK: 1${C0} ${DIM}(hoặc admin / 1)${C0}"
     hr ├ ┤
     if mysqladmin ping >/dev/null 2>&1; then st="${G}●${C0} MariaDB"; else st="${R}○${C0} MariaDB"; fi
@@ -254,6 +258,7 @@ start() {
     mkdir -p logs; : > "$LOG"
     command -v termux-wake-lock >/dev/null && termux-wake-lock
     [ -f "$DIR/admin-panel/stop-panel.sh" ] && bash "$DIR/admin-panel/stop-panel.sh" >/dev/null 2>&1 || true
+    pkill -f "admin-panel/server.mjs" 2>/dev/null || true
     RAM_MAX=$(ram_val) nohup sh run_vps_yeu.sh > "$LOG" 2>&1 &
     local t=0 pct=0 txt n
     printf "%s" "$HIDE"
