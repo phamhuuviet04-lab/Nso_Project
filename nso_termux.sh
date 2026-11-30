@@ -301,7 +301,13 @@ ip_info() {
 update() {
     local was=0; running && was=1 && stop
     git checkout -- config.properties 2>/dev/null || true
-    spin "Tải bản mới từ GitHub" git pull --ff-only || warn "Không cập nhật được (mạng hoặc file sửa tay bị trùng)."
+    if ! spin "Tải bản mới từ GitHub" git pull --ff-only; then
+        git stash >/dev/null 2>&1 || true
+        spin "Tải lại (gộp thay đổi trên máy)" git pull --rebase --autostash \
+            || { git rebase --abort >/dev/null 2>&1; spin "Tải lại (lấy đúng bản GitHub)" sh -c 'git fetch origin main && git reset --hard origin/main'; } \
+            || warn "Không cập nhật được (kiểm tra mạng)."
+    fi
+    ok "Phiên bản: $(git log -1 --format='%h · %s' 2>/dev/null)"
     chmod +x "$DIR/nso_termux.sh"
     sleep 1
     if [ $was = 1 ]; then exec bash "$DIR/nso_termux.sh" start-menu; else exec bash "$DIR/nso_termux.sh"; fi
