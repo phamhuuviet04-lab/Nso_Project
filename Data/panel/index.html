@@ -1682,8 +1682,11 @@ async function openPlayer(id) {
     document.getElementById('pmTitle').innerHTML =
       `👤 ${esc(p.name)} <span class="badge ${p.online ? 'badge-green' : 'badge-gray'}">${p.online ? '🟢 Đang Online' : '⚪ Offline'}</span>` +
       (p.isBot ? ' <span class="badge badge-purple">🤖 Bot</span>' : '');
+    const cName = p.className || CLASS_NAMES[p.classId] || 'Chưa vào trường';
+    const px = (p.x !== undefined && p.x !== null) ? p.x : 228;
+    const py = (p.y !== undefined && p.y !== null) ? p.y : 192;
     document.getElementById('pmSub').textContent =
-      `ID: #${p.id} • Tài khoản: ${p.username} • Bản đồ: ${p.mapName} (${p.x}, ${p.y}) • Phái: ${p.className} Lv.${p.level}`;
+      `ID: #${p.id} • Tài khoản: ${p.username || 'bot'} • Bản đồ: ${p.mapName || 'Làng Tone'} (${px}, ${py}) • Phái: ${cName} Lv.${p.level || 1}`;
 
     document.getElementById('pmCurXu').value = fmt(p.xu);
     document.getElementById('pmCurYen').value = fmt(p.yen);

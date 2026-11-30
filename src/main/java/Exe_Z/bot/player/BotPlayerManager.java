@@ -42,7 +42,7 @@ public class BotPlayerManager {
     }
 
     public void ensureBotTable() {
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              Statement st = conn.createStatement()) {
             st.executeUpdate("CREATE TABLE IF NOT EXISTS `panel_bots` ("
                     + "`id` int(11) NOT NULL AUTO_INCREMENT,"
@@ -129,7 +129,7 @@ public class BotPlayerManager {
 
     public void stopAllBots() {
         ensureBotTable();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("UPDATE panel_bots SET enabled = 0")) {
             stmt.executeUpdate();
         } catch (SQLException ignored) {
@@ -143,7 +143,7 @@ public class BotPlayerManager {
 
     public void startAllBots() {
         ensureBotTable();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement up = conn.prepareStatement("UPDATE panel_bots SET enabled = 1")) {
             up.executeUpdate();
         } catch (SQLException ignored) {
@@ -153,7 +153,7 @@ public class BotPlayerManager {
                 bot.start();
             }
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT char_id FROM panel_bots WHERE enabled = 1")) {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
@@ -209,7 +209,7 @@ public class BotPlayerManager {
                 bot.getActivity()
             ));
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT b.char_id, b.enabled, p.name, p.class FROM panel_bots b LEFT JOIN players p ON p.id = b.char_id ORDER BY b.id DESC");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -232,7 +232,7 @@ public class BotPlayerManager {
         }
         int total = Math.max(1, Math.min(100, count));
         List<Integer> createdIds = new ArrayList<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             for (int i = 0; i < total; i++) {
                 String name = (total == 1 && customName != null && !customName.isBlank())
                         ? customName.trim().toLowerCase().replaceAll("[^a-z0-9]", "")
@@ -353,7 +353,7 @@ public class BotPlayerManager {
 
     public boolean startBot(int charId) {
         ensureBotTable();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE panel_bots SET enabled = 1 WHERE char_id = ?")) {
             ps.setInt(1, charId);
             ps.executeUpdate();
@@ -376,7 +376,7 @@ public class BotPlayerManager {
 
     public void stopBot(int charId) {
         ensureBotTable();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE panel_bots SET enabled = 0 WHERE char_id = ?")) {
             ps.setInt(1, charId);
             ps.executeUpdate();
@@ -390,7 +390,7 @@ public class BotPlayerManager {
 
     public boolean addAndStartBot(int charId) {
         ensureBotTable();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("INSERT IGNORE INTO panel_bots (char_id, name, enabled) VALUES (?, ?, 1)")) {
             ps.setInt(1, charId);
             ps.setString(2, "bot_" + charId);
@@ -411,7 +411,7 @@ public class BotPlayerManager {
             bot.stop();
             bots.remove(bot);
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM panel_bots WHERE char_id = ?")) {
                 ps.setInt(1, charId);
                 ps.executeUpdate();
@@ -435,7 +435,7 @@ public class BotPlayerManager {
             bots.remove(bot);
             count++;
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              Statement st = conn.createStatement()) {
             st.executeUpdate("DELETE FROM players WHERE id IN (SELECT char_id FROM panel_bots) AND user_id = 0");
             int dbDel = st.executeUpdate("DELETE FROM panel_bots");
@@ -448,7 +448,7 @@ public class BotPlayerManager {
 
     private void loadAndAutoCreateBots(int botCount) {
         Set<Integer> usedCharIds = new HashSet<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             try (PreparedStatement stmt = conn.prepareStatement("SELECT char_id, enabled FROM panel_bots");
                  ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {

@@ -66,6 +66,16 @@ public final class RuntimeControlServer {
     private static final int MAX_BODY_BYTES = 128 * 1024;
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
     private static final long STARTED_AT = System.currentTimeMillis();
+    private static final String[] CLASS_NAMES = new String[]{
+        "Chưa vào lớp", "Ninja Kiếm", "Ninja Tiêu", "Ninja Kunai", "Ninja Cung", "Ninja Đao", "Ninja Quạt"
+    };
+
+    private static String getClassName(int classId) {
+        if (classId >= 0 && classId < CLASS_NAMES.length) {
+            return CLASS_NAMES[classId];
+        }
+        return "Chưa vào lớp";
+    }
 
     private static final String BROADCAST_PATH = "/api/control/broadcast";
     private static final String WORLD_BOSS_TEST_PATH = "/api/control/world-boss-test";
@@ -331,7 +341,7 @@ public final class RuntimeControlServer {
         int totalPlayers = 0;
         int totalBots = BotPlayerManager.getInstance().getBotStatuses().size();
         List<java.util.Map<String, Object>> topPlayers = new ArrayList<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM users")) {
                 if (rs.next()) totalAccounts = rs.getInt(1);
             }
@@ -416,7 +426,7 @@ public final class RuntimeControlServer {
         String kind = q.getOrDefault("kind", "");
         int classFilter = intVal(q.get("classId"), -1);
         List<java.util.Map<String, Object>> rows = new ArrayList<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             StringBuilder sql = new StringBuilder(
                 "SELECT p.id, p.user_id, p.name, p.gender, p.class, p.xu, p.yen, p.taskId, p.map, p.online, "
                 + "u.username, u.luong, u.status AS user_status, "
@@ -486,7 +496,7 @@ public final class RuntimeControlServer {
     }
 
     private static java.util.Map<String, Object> buildPlayerDetail(int playerId) throws Exception {
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(
                  "SELECT p.*, u.username, u.luong, u.status AS user_status, u.role AS user_role, u.tongnap AS user_tongnap "
                  + "FROM players p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ? LIMIT 1")) {
@@ -534,7 +544,11 @@ public final class RuntimeControlServer {
                 p.put("online", online);
                 p.put("isBot", (online && live.isBot) || rs.getInt("user_id") == 0);
                 p.put("gender", online ? live.gender : rs.getInt("gender"));
-                p.put("classId", online ? live.classId : rs.getInt("class"));
+                int classId = online ? live.classId : rs.getInt("class");
+                p.put("classId", classId);
+                p.put("className", getClassName(classId));
+                p.put("x", online ? live.x : 228);
+                p.put("y", online ? live.y : 192);
                 p.put("level", lv);
                 p.put("exp", exp);
                 p.put("xu", online ? live.coin : rs.getLong("xu"));
@@ -628,7 +642,7 @@ public final class RuntimeControlServer {
             live.getService().updateInfoMe();
             return java.util.Map.of("ok", true, "note", "Đã cộng tiền trực tiếp cho " + live.name + " (Đang online)!");
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             if (xu != 0 || yen != 0) {
                 try (PreparedStatement ps = conn.prepareStatement("UPDATE players SET xu = GREATEST(0, xu + ?), yen = GREATEST(0, yen + ?) WHERE id = ?")) {
                     ps.setLong(1, xu);
@@ -703,7 +717,7 @@ public final class RuntimeControlServer {
         taskJson.put("id", taskId);
         taskJson.put("index", index);
         taskJson.put("count", count);
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE players SET taskId = ?, task = ? WHERE id = ?")) {
             ps.setInt(1, taskId);
             ps.setString(2, taskJson.toJSONString());
@@ -770,7 +784,7 @@ public final class RuntimeControlServer {
             return java.util.Map.of("ok", true, "note", "Đã cập nhật chỉ số trực tiếp cho " + live.name + "!");
         }
 
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             JSONObject dataObj = new JSONObject();
             try (PreparedStatement ps = conn.prepareStatement("SELECT data FROM players WHERE id = ?")) {
                 ps.setInt(1, id);
@@ -900,7 +914,7 @@ public final class RuntimeControlServer {
             live.addItemToBag(item);
             return;
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             JSONArray bagArr = new JSONArray();
             int bagCells = 60;
             try (PreparedStatement ps = conn.prepareStatement("SELECT bag, numberCellBag FROM players WHERE id = ?")) {
@@ -958,7 +972,7 @@ public final class RuntimeControlServer {
             case "box" -> "box";
             default -> "bag";
         };
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             JSONArray arr = new JSONArray();
             try (PreparedStatement ps = conn.prepareStatement("SELECT `" + col + "` FROM players WHERE id = ?")) {
                 ps.setInt(1, id);
@@ -991,7 +1005,7 @@ public final class RuntimeControlServer {
         }
         short[] xy = NinjaUtils.getXY(mapId);
         String mapJson = "[" + mapId + "," + (xy != null ? xy[0] : 500) + "," + (xy != null ? xy[1] : 264) + "]";
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE players SET map = ? WHERE id = ?")) {
             ps.setString(1, mapJson);
             ps.setInt(2, id);
@@ -1019,7 +1033,7 @@ public final class RuntimeControlServer {
         if (name.length() < 3 || name.length() > 14) {
             throw new IllegalArgumentException("Tên nhân vật phải từ 3 đến 14 ký tự chữ thường hoặc số!");
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE players SET name = ? WHERE id = ?")) {
             ps.setString(1, name);
             ps.setInt(2, id);
@@ -1041,7 +1055,7 @@ public final class RuntimeControlServer {
         if (live != null && live.user != null && live.user.session != null) {
             live.user.session.disconnect();
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("DELETE FROM players WHERE id = ?")) {
             ps.setInt(1, id);
             ps.executeUpdate();
@@ -1209,7 +1223,7 @@ public final class RuntimeControlServer {
     private static java.util.Map<String, Object> buildAccountsList(java.util.Map<String, String> q) throws Exception {
         String search = q.getOrDefault("q", "").trim();
         List<java.util.Map<String, Object>> rows = new ArrayList<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             String sql = "SELECT u.id, u.username, u.status, u.activated, u.coin, u.luong, u.role, u.tongnap, "
                     + "(SELECT GROUP_CONCAT(p.name SEPARATOR ', ') FROM players p WHERE p.user_id = u.id) AS char_names "
                     + "FROM users u WHERE (? = '' OR u.username LIKE ? OR u.id = ?) ORDER BY u.id DESC LIMIT 150";
@@ -1247,7 +1261,7 @@ public final class RuntimeControlServer {
         int status = intVal(b.get("status"), 1);
         int role = intVal(b.get("role"), 0);
 
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             if (id <= 0) {
                 if (username.isEmpty() || password.isEmpty()) {
                     throw new IllegalArgumentException("Vui lòng nhập Tài khoản và Mật khẩu!");
@@ -1294,7 +1308,7 @@ public final class RuntimeControlServer {
 
     private static Object handleAccountDelete(JSONObject b) throws Exception {
         int id = intVal(b.get("id"), 0);
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME)) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM players WHERE user_id = ?")) {
                 ps.setInt(1, id);
                 ps.executeUpdate();
@@ -1309,7 +1323,7 @@ public final class RuntimeControlServer {
 
     private static java.util.Map<String, Object> buildGiftcodesList() throws Exception {
         List<java.util.Map<String, Object>> rows = new ArrayList<>();
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT id, code, type, coin, gold, yen, items FROM gift_codes ORDER BY id DESC LIMIT 100");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -1344,7 +1358,7 @@ public final class RuntimeControlServer {
             it.expire = -1;
             itemsArr.add(it.toJSONObject());
         }
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(
                  "INSERT INTO gift_codes (server_id, type, code, coin, gold, yen, items, status) VALUES (1, 1, ?, ?, ?, ?, ?, 0)")) {
             ps.setString(1, code);
@@ -1359,7 +1373,7 @@ public final class RuntimeControlServer {
 
     private static Object handleGiftcodeDelete(JSONObject b) throws Exception {
         int id = intVal(b.get("id"), 0);
-        try (Connection conn = DbManager.getInstance().getConnection(DbManager.GAME);
+        try (Connection conn = DbManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement("DELETE FROM gift_codes WHERE id = ?")) {
             ps.setInt(1, id);
             ps.executeUpdate();
