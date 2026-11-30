@@ -27,6 +27,9 @@ import Exe_Z.server.GameData;
 import Exe_Z.server.Server;
 import Exe_Z.server.ServerManager;
 import Exe_Z.skill.Skill;
+import Exe_Z.model.Clazz;
+import Exe_Z.skill.SkillTemplate;
+import Exe_Z.bot.player.BotPlayerManager;
 import Exe_Z.store.ItemStore;
 import Exe_Z.store.StoreManager;
 import Exe_Z.util.NinjaUtils;
@@ -617,43 +620,65 @@ public class AdminService {
         }
     }
 
-    public void learnAllClassSkills(Char p) {
+    public int learnAllClassSkills(Char p) {
+        if (p == null) return 0;
         if (p.classId <= 0) {
-            p.serverDialog("Bạn cần vào lớp (Trường Hirosaki / Haruna / Ookaza) trước khi học chiêu!");
-            return;
-        }
-        int[] levels = {1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
-        if (p.level < 120) {
-            setLevel(p, 120);
+            p.serverDialog("Bạn cần vào lớp (Trường Hirosaki / Haruna / Ookaza) trước khi học chiêu môn phái!");
+            return 0;
         }
         int learned = 0;
-        for (int lv : levels) {
-            Skill skill = GameData.getInstance().getSkillWithLevel(p.classId, lv);
-            if (skill != null) {
-                boolean exists = false;
-                for (Skill my : p.vSkill) {
-                    if (my.template.id == skill.template.id) {
-                        exists = true;
-                        break;
+        try {
+            Clazz n = GameData.getInstance().findClass((byte) p.classId);
+            if (n != null && n.getSkillTemplates() != null) {
+                for (SkillTemplate tem : n.getSkillTemplates()) {
+                    if (tem == null || tem.skills == null || tem.skills.isEmpty()) continue;
+                    Skill skillPoint1 = null;
+                    for (Skill sk : tem.skills) {
+                        if (sk.point == 1) {
+                            skillPoint1 = sk;
+                            break;
+                        }
                     }
-                }
-                if (!exists) {
-                    Skill newSk = Converter.getInstance().newSkill(skill);
-                    p.vSkill.add(newSk);
-                    if (newSk.template.type == Skill.SKILL_AUTO_USE) {
-                        p.vSupportSkill.add(newSk);
-                    } else {
-                        p.vSkillFight.add(newSk);
+                    if (skillPoint1 == null && !tem.skills.isEmpty()) {
+                        skillPoint1 = tem.skills.get(0);
                     }
-                    learned++;
+                    if (skillPoint1 == null) continue;
+
+                    // Chỉ mở khóa những kỹ năng thỏa mãn level hiện tại của nhân vật
+                    if (skillPoint1.level > p.level) {
+                        continue;
+                    }
+
+                    boolean exists = false;
+                    for (Skill my : p.vSkill) {
+                        if (my != null && my.template != null && my.template.id == tem.id) {
+                            exists = true;
+                            if (my.point <= 0) {
+                                my.point = 1;
+                                learned++;
+                            }
+                            break;
+                        }
+                    }
+                    if (!exists) {
+                        Skill newSk = Converter.getInstance().newSkill(skillPoint1);
+                        p.addSkill(newSk);
+                        learned++;
+                    }
                 }
             }
+            if (p.skillPoint < 100) {
+                p.skillPoint = 100;
+            }
+            p.setAbility();
+            p.getService().loadSkill();
+            p.getService().updateInfoMe();
+            p.saveData();
+            p.serverDialog("Đã mở khóa " + learned + " chiêu thức môn phái phù hợp cấp độ " + p.level + " & tặng 100 điểm kỹ năng!");
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-        p.skillPoint = (short) Math.max(p.skillPoint, 200);
-        p.setAbility();
-        p.getService().loadSkill();
-        p.getService().updateInfoMe();
-        p.serverDialog("Đã học đầy đủ " + learned + " chiêu thức môn phái & cộng 200 điểm kỹ năng!");
+        return learned;
     }
 
     public void upgradeAllEquippedTo16(Char p) {
@@ -911,10 +936,65 @@ public class AdminService {
         p.getService().openUIMenu();
     }
 
+    public String getMobNameByTemplate(int templateId) {
+        if (templateId < 0) return "Tất Cả Quái";
+        try {
+            MobTemplate tmpl = MobManager.getInstance().find(templateId);
+            if (tmpl != null && tmpl.name != null && !tmpl.name.isEmpty()) {
+                return tmpl.name;
+            }
+        } catch (Exception ignored) {}
+        return "Quái #" + templateId;
+    }
+
+    public void openMenuChonQuaiTanSat(Char p) {
+        if (p == null || p.zone == null) return;
+        List<Mob> mobs = p.zone.getMonsters();
+        java.util.Map<Integer, Integer> mobCounts = new java.util.LinkedHashMap<>();
+        java.util.Map<Integer, String> mobNames = new java.util.HashMap<>();
+        for (Mob m : mobs) {
+            if (m == null || m.template == null) continue;
+            int tid = m.template.id;
+            mobCounts.put(tid, mobCounts.getOrDefault(tid, 0) + 1);
+            if (!mobNames.containsKey(tid)) {
+                mobNames.put(tid, m.template.name);
+            }
+        }
+        p.menus.clear();
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Tất Cả Quái Trong Map (" + mobs.size() + " con)" + (p.modTanSatMobTemplateId == -1 ? " [ĐANG CHỌN]" : ""), () -> {
+            p.modTanSatMobTemplateId = -1;
+            p.modAutoTanSat = true;
+            p.serverMessage("Đã chọn mục tiêu: Tàn sát TẤT CẢ quái trong map!");
+            openUIMod(p);
+        }));
+        if (mobCounts.isEmpty()) {
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "Map hiện tại không có quái vật nào!", () -> openUIMod(p)));
+            p.getService().openUIMenu();
+            return;
+        }
+        for (java.util.Map.Entry<Integer, Integer> entry : mobCounts.entrySet()) {
+            int tid = entry.getKey();
+            int count = entry.getValue();
+            String name = mobNames.getOrDefault(tid, "Quái #" + tid);
+            boolean selected = (p.modTanSatMobTemplateId == tid);
+            p.menus.add(new Menu(CMDMenu.EXECUTE, name + " (" + count + " con)" + (selected ? " [ĐANG CHỌN]" : ""), () -> {
+                p.modTanSatMobTemplateId = tid;
+                p.modAutoTanSat = true;
+                p.serverMessage("Đã khóa mục tiêu: Chỉ tàn sát [" + name + "]!");
+                openUIMod(p);
+            }));
+        }
+        p.getService().openUIMenu();
+    }
+
     public void openUIMod(Char p) {
         p.menus.clear();
-        p.menus.add(new Menu(CMDMenu.EXECUTE, "Tàn Sát Toàn Map: " + (p.modAutoTanSat ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "Tàn Sát: " + (p.modAutoTanSat ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
             toggleAutoTanSat(p);
+        }));
+        String targetName = (p.modTanSatMobTemplateId == -1) ? "Tất Cả Quái" : getMobNameByTemplate(p.modTanSatMobTemplateId);
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "🎯 Chọn Quái Tàn Sát (" + targetName + ")", () -> {
+            openMenuChonQuaiTanSat(p);
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Hút Vật Phẩm Toàn Map: " + (p.modAutoHutDo ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
             toggleAutoHutDo(p);
@@ -924,6 +1004,21 @@ public class AdminService {
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Không Hồi Chiêu (0s): " + (p.modNoCooldown ? "[ĐANG BẬT]" : "[ĐANG TẮT]"), () -> {
             toggleNoCooldown(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "📚 Mở Khóa Full Chiêu Môn Phái Theo Lv", () -> {
+            learnAllClassSkills(p);
+        }));
+        p.menus.add(new Menu(CMDMenu.EXECUTE, "🤖 Quản Lý Bot Server", () -> {
+            p.menus.clear();
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "▶ Bật Toàn Bộ Bot Server", () -> {
+                BotPlayerManager.getInstance().startAllBots();
+                p.serverMessage("Đã kích hoạt toàn bộ Bot vào Server!");
+            }));
+            p.menus.add(new Menu(CMDMenu.EXECUTE, "⏸ Tắt Toàn Bộ Bot Server", () -> {
+                BotPlayerManager.getInstance().stopAllBots();
+                p.serverMessage("Đã cho toàn bộ Bot nghỉ ngơi!");
+            }));
+            p.getService().openUIMenu();
         }));
         p.menus.add(new Menu(CMDMenu.EXECUTE, "Hack Giày / Tốc Độ Chạy (" + (p.modCustomSpeed > 0 ? p.modCustomSpeed : p.speed) + ")", () -> {
             p.menus.clear();
@@ -1072,6 +1167,26 @@ public class AdminService {
         }
         if (cmd.equals("ts") || cmd.equals("tansat")) {
             toggleAutoTanSat(p);
+            return true;
+        }
+        if (cmd.equals("quai") || cmd.equals("ts quai") || cmd.equals("mob") || cmd.equals("chonquai")) {
+            openMenuChonQuaiTanSat(p);
+            return true;
+        }
+        if (cmd.equals("ts all") || cmd.equals("all quai")) {
+            p.modTanSatMobTemplateId = -1;
+            p.modAutoTanSat = true;
+            p.serverMessage("Đã chọn: Tàn sát TẤT CẢ quái trong map!");
+            return true;
+        }
+        if (cmd.equals("batbot") || cmd.equals("startbot") || cmd.equals("bot on")) {
+            BotPlayerManager.getInstance().startAllBots();
+            p.serverMessage("Đã bật toàn bộ Bot Server!");
+            return true;
+        }
+        if (cmd.equals("tatbot") || cmd.equals("stopbot") || cmd.equals("bot off")) {
+            BotPlayerManager.getInstance().stopAllBots();
+            p.serverMessage("Đã tắt toàn bộ Bot Server!");
             return true;
         }
         if (cmd.equals("hut") || cmd.equals("nhat")) {

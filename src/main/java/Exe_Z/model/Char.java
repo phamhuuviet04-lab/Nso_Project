@@ -1399,6 +1399,7 @@ public class Char {
     }
 
     public boolean modAutoTanSat = false;
+    public int modTanSatMobTemplateId = -1;
     public boolean modAutoHutDo = true;
     public boolean modAutoHpMp = true;
     public boolean modNoCooldown = false;
@@ -1500,6 +1501,9 @@ public class Char {
                     List<Mob> mobs = zone.getMonsters();
                     for (Mob m : mobs) {
                         if (m != null && !m.isDead && m.status != 0 && m.status != 1 && m.hp > 0 && isMeCanAttackNpc(m)) {
+                            if (this.modTanSatMobTemplateId != -1 && (m.template == null || m.template.id != this.modTanSatMobTemplateId)) {
+                                continue;
+                            }
                             int d = NinjaUtils.getDistance(this.x, this.y, m.x, m.y);
                             if (d < minDist) {
                                 minDist = d;
@@ -1520,6 +1524,9 @@ public class Char {
                                 break;
                             }
                             if (m2 != null && m2 != nearest && !m2.isDead && m2.status != 0 && m2.status != 1 && m2.hp > 0 && isMeCanAttackNpc(m2)) {
+                                if (this.modTanSatMobTemplateId != -1 && (m2.template == null || m2.template.id != this.modTanSatMobTemplateId)) {
+                                    continue;
+                                }
                                 if (Math.abs(m2.x - nearest.x) <= 120 && Math.abs(m2.y - nearest.y) <= 120) {
                                     targets.add(m2);
                                 }

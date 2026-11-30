@@ -1757,11 +1757,16 @@ async function openPlayer(id) {
     document.getElementById('pmClass').value = String(p.classId || 0);
     document.getElementById('pmPoint').value = p.point || 0;
     document.getElementById('pmSpoint').value = p.spoint || 0;
-    const pot = p.potential || [15, 5, 5, 5];
-    document.getElementById('pmPot0').value = pot[0] || 5;
-    document.getElementById('pmPot1').value = pot[1] || 5;
-    document.getElementById('pmPot2').value = pot[2] || 5;
-    document.getElementById('pmPot3').value = pot[3] || 5;
+    const pot = (p.potential && p.potential.length >= 4) ? p.potential : [
+      (p.pot0 !== undefined && p.pot0 !== null) ? p.pot0 : 15,
+      (p.pot1 !== undefined && p.pot1 !== null) ? p.pot1 : 5,
+      (p.pot2 !== undefined && p.pot2 !== null) ? p.pot2 : 5,
+      (p.pot3 !== undefined && p.pot3 !== null) ? p.pot3 : 5
+    ];
+    document.getElementById('pmPot0').value = pot[0];
+    document.getElementById('pmPot1').value = pot[1];
+    document.getElementById('pmPot2').value = pot[2];
+    document.getElementById('pmPot3').value = pot[3];
     document.getElementById('pmBagCount').value = p.bagCount || 30;
     document.getElementById('pmBoxCount').value = p.boxCount || 30;
 
@@ -1875,22 +1880,26 @@ async function applyPlayerTask(action) {
 
 async function savePlayerStats(learnSkills, up16) {
   try {
+    let special = '';
+    if (learnSkills) special = 'learn_skills';
+    if (up16) special = 'up_16';
     const res = await api('player/stats', 'POST', {
       id: CURRENT_PLAYER_ID,
       level: Number(document.getElementById('pmLevel').value || 1),
       classId: Number(document.getElementById('pmClass').value || 0),
       point: Number(document.getElementById('pmPoint').value || 0),
       spoint: Number(document.getElementById('pmSpoint').value || 0),
-      pot0: Number(document.getElementById('pmPot0').value || 5),
+      pot0: Number(document.getElementById('pmPot0').value || 15),
       pot1: Number(document.getElementById('pmPot1').value || 5),
       pot2: Number(document.getElementById('pmPot2').value || 5),
       pot3: Number(document.getElementById('pmPot3').value || 5),
       bagCount: Number(document.getElementById('pmBagCount').value || 30),
       boxCount: Number(document.getElementById('pmBoxCount').value || 30),
       learnSkills: !!learnSkills,
-      up16: !!up16
+      up16: !!up16,
+      special: special
     });
-    toast(res.message || 'Đã lưu chỉ số!');
+    toast(res.note || res.message || 'Đã lưu chỉ số!');
     reloadCurrentPlayer();
     loadPlayers();
   } catch (e) {
@@ -2093,7 +2102,14 @@ async function quickSpawnBots(count) {
 
 async function toggleBot(id, enable) {
   try {
-    const res = await api('bot/toggle', 'POST', { id, enable });
+    const isEnable = !!enable;
+    const res = await api('bot/toggle', 'POST', { 
+      id: Number(id), 
+      charId: Number(id), 
+      enable: isEnable, 
+      on: isEnable ? 1 : 0, 
+      action: isEnable ? 'enable' : 'disable' 
+    });
     toast(res.message || 'Đã cập nhật trạng thái Bot!');
     loadBots();
   } catch (e) {
@@ -2151,7 +2167,12 @@ async function submitBotJob() {
 
 async function allBots(action) {
   try {
-    const res = await api('bot/all', 'POST', { action });
+    const isEnable = (action === 'enable' || action === true || action === 1 || action === '1');
+    const res = await api('bot/all', 'POST', { 
+      action: isEnable ? 'enable' : 'disable',
+      enable: isEnable,
+      on: isEnable ? 1 : 0
+    });
     toast(res.message || 'Đã thực hiện!');
     loadBots();
     loadDashboard();

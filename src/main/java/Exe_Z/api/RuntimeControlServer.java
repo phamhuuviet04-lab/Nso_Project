@@ -23,6 +23,9 @@ import Exe_Z.server.GlobalService;
 import Exe_Z.server.Server;
 import Exe_Z.server.ServerManager;
 import Exe_Z.server.WorldBossNotificationService;
+import Exe_Z.model.Clazz;
+import Exe_Z.skill.Skill;
+import Exe_Z.skill.SkillTemplate;
 import Exe_Z.stall.StallManager;
 import Exe_Z.store.ItemStore;
 import Exe_Z.store.StoreManager;
@@ -609,6 +612,9 @@ public final class RuntimeControlServer {
                 p.put("pot1", pot[1]);
                 p.put("pot2", pot[2]);
                 p.put("pot3", pot[3]);
+                p.put("potential", List.of(pot[0], pot[1], pot[2], pot[3]));
+                p.put("bagCount", online ? live.numberCellBag : rs.getInt("numberCellBag"));
+                p.put("boxCount", online ? live.numberCellBox : rs.getInt("numberCellBox"));
                 p.put("numberCellBag", online ? live.numberCellBag : rs.getInt("numberCellBag"));
                 p.put("numberCellBox", online ? live.numberCellBox : rs.getInt("numberCellBox"));
                 p.put("mapId", mapId);
@@ -616,6 +622,41 @@ public final class RuntimeControlServer {
                 p.put("userStatus", rs.getInt("user_status"));
                 p.put("userRole", rs.getInt("user_role"));
                 p.put("task", java.util.Map.of("id", taskId, "index", taskIndex, "count", taskCount, "name", getTaskName(taskId)));
+
+                List<java.util.Map<String, Object>> skillsList = new ArrayList<>();
+                if (online && live.vSkill != null) {
+                    for (Skill sk : live.vSkill) {
+                        if (sk == null || sk.template == null) continue;
+                        java.util.Map<String, Object> sm = new LinkedHashMap<>();
+                        sm.put("id", sk.template.id);
+                        sm.put("name", sk.template.name);
+                        sm.put("point", sk.point);
+                        sm.put("maxPoint", sk.template.maxPoint);
+                        sm.put("level", sk.level);
+                        sm.put("type", sk.template.type);
+                        sm.put("icon", sk.template.iconId);
+                        skillsList.add(sm);
+                    }
+                } else {
+                    JSONArray skArr = parseJsonArr(rs.getString("skill"));
+                    for (Object o : skArr) {
+                        if (o instanceof JSONObject so) {
+                            int sid = intVal(so.get("id"), -1);
+                            int spt = intVal(so.get("point"), 0);
+                            Skill skObj = GameData.getInstance().getSkill(classId, sid, Math.max(1, spt));
+                            java.util.Map<String, Object> sm = new LinkedHashMap<>();
+                            sm.put("id", sid);
+                            sm.put("name", (skObj != null && skObj.template != null) ? skObj.template.name : ("Kỹ năng #" + sid));
+                            sm.put("point", spt);
+                            sm.put("maxPoint", (skObj != null && skObj.template != null) ? skObj.template.maxPoint : 10);
+                            sm.put("level", skObj != null ? skObj.level : 0);
+                            sm.put("type", (skObj != null && skObj.template != null) ? skObj.template.type : 1);
+                            sm.put("icon", (skObj != null && skObj.template != null) ? skObj.template.iconId : 0);
+                            skillsList.add(sm);
+                        }
+                    }
+                }
+                p.put("skills", skillsList);
 
                 if (online) {
                     p.put("equiped", serializeLiveItems(live.equipment));
@@ -775,33 +816,137 @@ public final class RuntimeControlServer {
     }
 
     @SuppressWarnings("unchecked")
+    private static int learnOfflineSkills(int playerId) {
+        int learned = 0;
+        try (Connection conn = DbManager.getInstance().getConnection()) {
+            int classId = 0;
+            long exp = 0;
+            int level = 1;
+            String rawSkills = "[]";
+            try (PreparedStatement ps = conn.prepareStatement("SELECT class, data, skill FROM players WHERE id = ?")) {
+                ps.setInt(1, playerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return 0;
+                    classId = rs.getInt("class");
+                    rawSkills = rs.getString("skill");
+                    JSONObject dataObj = parseJsonObj(rs.getString("data"));
+                    exp = longVal(dataObj.get("exp"), 0L);
+                    level = NinjaUtils.getLevel(exp);
+                }
+            }
+            if (classId <= 0) return 0;
+            Clazz n = GameData.getInstance().findClass((byte) classId);
+            if (n == null || n.getSkillTemplates() == null) return 0;
+
+            JSONArray skArr = parseJsonArr(rawSkills);
+            Set<Integer> existingIds = new HashSet<>();
+            for (Object o : skArr) {
+                if (o instanceof JSONObject jo) {
+                    existingIds.add(intVal(jo.get("id"), -1));
+                }
+            }
+
+            for (SkillTemplate tem : n.getSkillTemplates()) {
+                if (tem == null || tem.skills == null || tem.skills.isEmpty()) continue;
+                Skill skillPoint1 = null;
+                for (Skill sk : tem.skills) {
+                    if (sk.point == 1) {
+                        skillPoint1 = sk;
+                        break;
+                    }
+                }
+                if (skillPoint1 == null && !tem.skills.isEmpty()) {
+                    skillPoint1 = tem.skills.get(0);
+                }
+                if (skillPoint1 == null || skillPoint1.level > level) continue;
+
+                if (!existingIds.contains(tem.id)) {
+                    JSONObject jo = new JSONObject();
+                    jo.put("id", tem.id);
+                    jo.put("point", 1);
+                    skArr.add(jo);
+                    existingIds.add(tem.id);
+                    learned++;
+                }
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE players SET skill = ?, spoint = GREATEST(spoint, 100) WHERE id = ?")) {
+                ps.setString(1, skArr.toJSONString());
+                ps.setInt(2, playerId);
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return learned;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void upgradeOfflineEquippedTo16(int playerId) {
+        try (Connection conn = DbManager.getInstance().getConnection()) {
+            String rawEq = "[]";
+            try (PreparedStatement ps = conn.prepareStatement("SELECT equiped FROM players WHERE id = ?")) {
+                ps.setInt(1, playerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) rawEq = rs.getString("equiped");
+                }
+            }
+            JSONArray arr = parseJsonArr(rawEq);
+            for (Object o : arr) {
+                if (o instanceof JSONObject jo) {
+                    jo.put("upgrade", 16);
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE players SET equiped = ? WHERE id = ?")) {
+                ps.setString(1, arr.toJSONString());
+                ps.setInt(2, playerId);
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     private static Object handlePlayerStats(JSONObject b) throws Exception {
         int id = intVal(b.get("id"), 0);
         String special = strVal(b.get("special"), "");
         Char live = ServerManager.findCharById(id);
 
-        if ("learn_skills".equals(special)) {
-            if (live == null) throw new IllegalArgumentException("Nhân vật cần đang Online để học nhanh full chiêu!");
-            AdminService.getInstance().learnAllClassSkills(live);
-            return java.util.Map.of("ok", true, "note", "Đã học full chiêu môn phái cho " + live.name);
+        boolean learnSkills = Boolean.TRUE.equals(b.get("learnSkills")) || "learn_skills".equals(special);
+        boolean up16 = Boolean.TRUE.equals(b.get("up16")) || "up_16".equals(special);
+
+        if (learnSkills) {
+            if (live != null) {
+                int learned = AdminService.getInstance().learnAllClassSkills(live);
+                return java.util.Map.of("ok", true, "learned", learned, "note", "Đã mở khóa toàn bộ kỹ năng thỏa mãn cấp độ " + live.level + " cho " + live.name + "!");
+            } else {
+                int learned = learnOfflineSkills(id);
+                return java.util.Map.of("ok", true, "learned", learned, "note", "Đã mở khóa toàn bộ kỹ năng môn phái theo cấp độ vào Database (Offline)!");
+            }
         }
-        if ("up_16".equals(special)) {
-            if (live == null) throw new IllegalArgumentException("Nhân vật cần đang Online để đập nhanh đồ đang mặc lên +16!");
-            AdminService.getInstance().upgradeAllEquippedTo16(live);
-            return java.util.Map.of("ok", true, "note", "Đã đập toàn bộ trang bị đang mặc lên +16!");
+        if (up16) {
+            if (live != null) {
+                AdminService.getInstance().upgradeAllEquippedTo16(live);
+                live.saveData();
+                return java.util.Map.of("ok", true, "note", "Đã đập toàn bộ trang bị đang mặc lên +16 cho " + live.name + "!");
+            } else {
+                upgradeOfflineEquippedTo16(id);
+                return java.util.Map.of("ok", true, "note", "Đã đập toàn bộ trang bị đang mặc lên +16 vào Database!");
+            }
         }
 
         int level = intVal(b.get("level"), -1);
         int classId = intVal(b.get("classId"), -1);
         int point = intVal(b.get("point"), -1);
         int spoint = intVal(b.get("spoint"), -1);
-        int pot0 = intVal(b.get("pot0"), 15);
-        int pot1 = intVal(b.get("pot1"), 5);
-        int pot2 = intVal(b.get("pot2"), 5);
-        int pot3 = intVal(b.get("pot3"), 5);
-        int bagCells = Math.max(30, Math.min(120, intVal(b.get("numberCellBag"), 30)));
-        int boxCells = Math.max(30, Math.min(120, intVal(b.get("numberCellBox"), 30)));
-        long exp = level >= 1 ? NinjaUtils.getExpFromLevel(Math.min(130, level)) : -1;
+        int pot0 = intVal(b.get("pot0"), -1);
+        int pot1 = intVal(b.get("pot1"), -1);
+        int pot2 = intVal(b.get("pot2"), -1);
+        int pot3 = intVal(b.get("pot3"), -1);
+        int bagCells = Math.max(30, Math.min(120, intVal(b.get("numberCellBag"), intVal(b.get("bagCount"), 30))));
+        int boxCells = Math.max(30, Math.min(120, intVal(b.get("numberCellBox"), intVal(b.get("boxCount"), 30))));
+        long exp = (level >= 1 && level <= 130) ? NinjaUtils.getExpFromLevel(level) : -1;
 
         if (live != null) {
             if (classId >= 0 && classId <= 6) live.classId = (byte) classId;
@@ -812,10 +957,10 @@ public final class RuntimeControlServer {
             }
             if (point >= 0) live.potentialPoint = (short) point;
             if (spoint >= 0) live.skillPoint = (short) spoint;
-            live.potential[0] = (short) Math.max(1, pot0);
-            live.potential[1] = (short) Math.max(1, pot1);
-            live.potential[2] = (short) Math.max(1, pot2);
-            live.potential[3] = (short) Math.max(1, pot3);
+            if (pot0 >= 0) live.potential[0] = (short) Math.max(1, pot0);
+            if (pot1 >= 0) live.potential[1] = (short) Math.max(1, pot1);
+            if (pot2 >= 0) live.potential[2] = (short) Math.max(1, pot2);
+            if (pot3 >= 0) live.potential[3] = (short) Math.max(1, pot3);
             if (bagCells > live.bag.length) {
                 Item[] nb = new Item[bagCells];
                 System.arraycopy(live.bag, 0, nb, 0, live.bag.length);
@@ -828,27 +973,46 @@ public final class RuntimeControlServer {
             live.mp = live.maxMP;
             live.getService().loadSkill();
             live.getService().updateInfoMe();
-            return java.util.Map.of("ok", true, "note", "Đã cập nhật chỉ số trực tiếp cho " + live.name + "!");
+            live.saveData();
+            return java.util.Map.of("ok", true, "note", "Đã cập nhật chỉ số và lưu DB cho " + live.name + " (Online)!");
         }
 
         try (Connection conn = DbManager.getInstance().getConnection()) {
             JSONObject dataObj = new JSONObject();
-            try (PreparedStatement ps = conn.prepareStatement("SELECT data FROM players WHERE id = ?")) {
+            int curClass = 0, curPoint = 0, curSpoint = 0;
+            int[] curPot = new int[]{15, 5, 5, 5};
+            try (PreparedStatement ps = conn.prepareStatement("SELECT class, point, spoint, potential, data FROM players WHERE id = ?")) {
                 ps.setInt(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) dataObj = parseJsonObj(rs.getString("data"));
+                    if (rs.next()) {
+                        curClass = rs.getInt("class");
+                        curPoint = rs.getInt("point");
+                        curSpoint = rs.getInt("spoint");
+                        JSONArray pArr = parseJsonArr(rs.getString("potential"));
+                        for (int i = 0; i < Math.min(4, pArr.size()); i++) {
+                            curPot[i] = intVal(pArr.get(i), 5);
+                        }
+                        dataObj = parseJsonObj(rs.getString("data"));
+                    }
                 }
             }
             if (exp >= 0) {
                 dataObj.put("exp", exp);
                 dataObj.put("expDown", 0);
             }
-            String potJson = "[" + pot0 + "," + pot1 + "," + pot2 + "," + pot3 + "]";
+            int finalClass = (classId >= 0 && classId <= 6) ? classId : curClass;
+            int finalPoint = (point >= 0) ? point : curPoint;
+            int finalSpoint = (spoint >= 0) ? spoint : curSpoint;
+            int fPot0 = (pot0 >= 0) ? pot0 : curPot[0];
+            int fPot1 = (pot1 >= 0) ? pot1 : curPot[1];
+            int fPot2 = (pot2 >= 0) ? pot2 : curPot[2];
+            int fPot3 = (pot3 >= 0) ? pot3 : curPot[3];
+            String potJson = "[" + fPot0 + "," + fPot1 + "," + fPot2 + "," + fPot3 + "]";
             try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE players SET class = ?, point = ?, spoint = ?, potential = ?, numberCellBag = ?, numberCellBox = ?, data = ? WHERE id = ?")) {
-                ps.setInt(1, Math.max(0, classId));
-                ps.setInt(2, Math.max(0, point));
-                ps.setInt(3, Math.max(0, spoint));
+                ps.setInt(1, finalClass);
+                ps.setInt(2, finalPoint);
+                ps.setInt(3, finalSpoint);
                 ps.setString(4, potJson);
                 ps.setInt(5, bagCells);
                 ps.setInt(6, boxCells);
@@ -1146,15 +1310,38 @@ public final class RuntimeControlServer {
         return java.util.Map.of("ok", true, "created", created.size(), "ids", created, "note", "Đã tạo và đưa vào game " + created.size() + " Bot mới!");
     }
 
+    private static boolean parseBotState(JSONObject b) {
+        if (b == null) return true;
+        Object enableObj = b.get("enable");
+        if (enableObj instanceof Boolean) {
+            return (Boolean) enableObj;
+        }
+        Object actObj = b.get("action");
+        if (actObj != null) {
+            String act = String.valueOf(actObj).trim().toLowerCase();
+            if (act.equals("disable") || act.equals("stop") || act.equals("off") || act.equals("tat")) {
+                return false;
+            }
+            if (act.equals("enable") || act.equals("start") || act.equals("on") || act.equals("bat")) {
+                return true;
+            }
+        }
+        Object onObj = b.get("on");
+        if (onObj != null) {
+            return intVal(onObj, 1) != 0;
+        }
+        return true;
+    }
+
     private static Object handleBotToggle(JSONObject b) {
         int charId = intVal(b.get("charId"), intVal(b.get("id"), 0));
-        boolean on = intVal(b.get("on"), 1) != 0;
+        boolean on = parseBotState(b);
         if (on) {
             BotPlayerManager.getInstance().addAndStartBot(charId);
         } else {
             BotPlayerManager.getInstance().stopBot(charId);
         }
-        return java.util.Map.of("ok", true, "note", on ? "Đã bật Bot!" : "Đã tắt Bot!");
+        return java.util.Map.of("ok", true, "charId", charId, "on", on, "note", on ? "Đã bật Bot #" + charId + "!" : "Đã tắt Bot #" + charId + "!");
     }
 
     private static Object handleBotJob(JSONObject b) {
@@ -1214,13 +1401,13 @@ public final class RuntimeControlServer {
     }
 
     private static Object handleBotAll(JSONObject b) {
-        boolean on = intVal(b.get("on"), 1) != 0;
+        boolean on = parseBotState(b);
         if (on) {
             BotPlayerManager.getInstance().startAllBots();
-            return java.util.Map.of("ok", true, "note", "Đã bật toàn bộ Bot!");
+            return java.util.Map.of("ok", true, "on", true, "note", "Đã bật toàn bộ Bot!");
         } else {
             BotPlayerManager.getInstance().stopAllBots();
-            return java.util.Map.of("ok", true, "note", "Đã tắt toàn bộ Bot!");
+            return java.util.Map.of("ok", true, "on", false, "note", "Đã tắt toàn bộ Bot!");
         }
     }
 
