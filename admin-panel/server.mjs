@@ -1806,11 +1806,33 @@ function serveStatic(req, res, url) {
 if (config.bootstrapSchema !== false) await ensureSchema();
 const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
-  res.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'");
   const url = new URL(req.url, `http://${req.headers.host || "127.0.0.1"}`);
-  try { if (url.pathname.startsWith("/api/")) await api(req, res, url); else serveStatic(req, res, url); }
+  try {
+    if (url.pathname.startsWith("/api/panel/") || url.pathname.startsWith("/icon/")) {
+      const targetUrl = `http://${runtimeControlConfig().host}:${runtimeControlConfig().port}${url.pathname}${url.search}`;
+      const bodyBuf = (req.method === "POST" || req.method === "PUT") ? await new Promise((resolveBody, rejectBody) => {
+        const chunks = [];
+        req.on("data", c => chunks.push(c));
+        req.on("end", () => resolveBody(Buffer.concat(chunks)));
+        req.on("error", rejectBody);
+      }) : undefined;
+      const upstream = await fetch(targetUrl, {
+        method: req.method,
+        headers: { "Content-Type": req.headers["content-type"] || "application/json" },
+        body: bodyBuf
+      });
+      res.writeHead(upstream.status, {
+        "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      const arrBuf = await upstream.arrayBuffer();
+      res.end(Buffer.from(arrBuf));
+      return;
+    }
+    if (url.pathname.startsWith("/api/")) await api(req, res, url);
+    else serveStatic(req, res, url);
+  }
   catch (error) { console.error(error); writeJson(res, 400, { error: error.message || "Có lỗi không xác định." }); }
 });
 

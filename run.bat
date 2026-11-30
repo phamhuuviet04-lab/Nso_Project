@@ -23,14 +23,8 @@ if errorlevel 1 (
 if not exist "config.properties" copy /Y "config.properties.example" "config.properties" >nul
 if not exist "logs" mkdir "logs" >nul 2>&1
 
-REM Khoi dong Ninja Control Room (Web Admin Panel tren cong 18080) neu co Node.js
-netstat -ano | findstr ":18080" | findstr "LISTENING" >NUL
-if errorlevel 1 (
-    if exist "D:\node.exe" (
-        echo [2/3] Dang khoi dong Web Admin Panel (http://localhost:18080)...
-        start "" /B "D:\node.exe" "%~dp0admin-panel\server.mjs" > "%~dp0logs\admin-panel.log" 2>&1
-    )
-)
+REM Nso.jar tich hop truc tiep Web Admin Panel (NRO Style) tren cong 18080 va 18081
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":18080" ^| findstr "LISTENING"') do taskkill /F /PID %%a >nul 2>&1
 
 IF "%RAM_MAX%"=="" SET RAM_MAX=1024m
 SET "JAVA_EXE=C:\Program Files\Java\jdk-17.0.2\bin\java.exe"

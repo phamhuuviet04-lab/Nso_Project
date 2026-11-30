@@ -253,9 +253,7 @@ start() {
     spin "Kiểm tra database" ensure_db || { err "Database lỗi, xem dòng trên."; return 1; }
     mkdir -p logs; : > "$LOG"
     command -v termux-wake-lock >/dev/null && termux-wake-lock
-    if command -v node >/dev/null 2>&1 && [ -f "$DIR/admin-panel/start-panel.sh" ]; then
-        bash "$DIR/admin-panel/start-panel.sh" >/dev/null 2>&1 || true
-    fi
+    [ -f "$DIR/admin-panel/stop-panel.sh" ] && bash "$DIR/admin-panel/stop-panel.sh" >/dev/null 2>&1 || true
     RAM_MAX=$(ram_val) nohup sh run_vps_yeu.sh > "$LOG" 2>&1 &
     local t=0 pct=0 txt n
     printf "%s" "$HIDE"

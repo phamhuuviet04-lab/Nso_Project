@@ -64,6 +64,10 @@ public class ItemManager {
         return itemTemplates.get(id);
     }
 
+    public ArrayList<ItemTemplate> getListItemTemplate() {
+        return new ArrayList<>(itemTemplates.values());
+    }
+
     public ItemOptionTemplate getItemOptionTemplate(int id) {
         return optionTemplates.get(id);
     }

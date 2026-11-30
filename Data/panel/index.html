@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSO Server Manager — Web Admin Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b12;
+  --bg2: #0f1422;
+  --bg3: #161d31;
+  --card: rgba(15, 20, 34, 0.92);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-hi: rgba(245, 158, 11, 0.45);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #f59e0b;
+  --accent2: #ea580c;
+  --blue: #38bdf8;
+  --green: #10b981;
+  --red: #f43f5e;
+  --yellow: #fbbf24;
+  --purple: #a78bfa;
+  --shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+  --radius: 14px;
+}
+
+body.light-mode {
+  --bg: #f1f5f9;
+  --bg2: #ffffff;
+  --bg3: #f8fafc;
+  --card: rgba(255, 255, 255, 0.96);
+  --border: #e2e8f0;
+  --border-hi: rgba(234, 88, 12, 0.45);
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #ea580c;
+  --accent2: #d97706;
+  --blue: #0284c7;
+  --green: #059669;
+  --red: #e11d48;
+  --yellow: #d97706;
+  --purple: #7c3aed;
+  --shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  background-image:
+    radial-gradient(at 0% 0%, rgba(245, 158, 11, 0.09) 0px, transparent 45%),
+    radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 45%),
+    radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+  background-attachment: fixed;
+  color: var(--text);
+  display: flex;
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.5;
+}
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #26314d; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+.mono, code, .item-id { font-family: 'JetBrains Mono', monospace; }
+
+.sidebar {
+  width: 255px;
+  background: rgba(11, 15, 25, 0.92);
+  backdrop-filter: blur(18px);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; bottom: 0; left: 0;
+  z-index: 100;
+}
+body.light-mode .sidebar { background: rgba(255, 255, 255, 0.96); }
+.brand {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-logo {
+  width: 42px; height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #dc2626);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 21px; font-weight: 900; color: #fff;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+  position: relative;
+}
+.brand-logo::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+.brand h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.4px; }
+.brand small { color: var(--muted); font-size: 11px; font-weight: 500; }
+
+.nav { padding: 14px 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.nav-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+  padding: 10px 12px 4px;
+  opacity: 0.75;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 11px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px; font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  font-family: inherit;
+}
+.nav-btn:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); transform: translateX(2px); }
+body.light-mode .nav-btn:hover { background: #f1f5f9; }
+.nav-btn.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.08));
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+body.light-mode .nav-btn.active {
+  background: linear-gradient(135deg, #fff7ed, #ffedd5);
+  color: #ea580c;
+  border-color: #fdba74;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.1);
+}
+.nav-btn .ico { width: 22px; text-align: center; font-size: 16px; }
+.nav-btn .nav-count {
+  margin-left: auto;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.server-status {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.2);
+}
+body.light-mode .server-status { background: #f8fafc; }
+.dot {
+  display: inline-block; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--green);
+  margin-right: 6px;
+  box-shadow: 0 0 10px var(--green);
+  animation: pulseDot 2s infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+
+.main {
+  margin-left: 255px;
+  flex: 1;
+  padding: 22px 28px 40px;
+  max-width: calc(100vw - 255px);
+}
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 22px; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.topbar h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+.topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.global-search {
+  position: relative;
+  min-width: 250px;
+}
+.global-search input {
+  padding-left: 34px;
+  padding-right: 46px;
+  background: rgba(15, 20, 34, 0.8);
+  border-color: var(--border);
+  font-size: 12.5px;
+  height: 36px;
+}
+body.light-mode .global-search input { background: #fff; }
+.global-search .gs-ico {
+  position: absolute;
+  left: 11px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+.global-search .gs-kbd {
+  position: absolute;
+  right: 8px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.grid { display: grid; gap: 16px; }
+.grid-6 { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+.grid-4 { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+
+.card {
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s ease;
+}
+.card:hover { border-color: rgba(148, 163, 184, 0.24); }
+.card-title {
+  font-size: 14px; font-weight: 700; color: var(--text);
+  margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; flex-wrap: wrap;
+}
+
+.stat-card {
+  background: linear-gradient(155deg, rgba(22, 29, 49, 0.85), rgba(12, 16, 28, 0.92));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+body.light-mode .stat-card {
+  background: linear-gradient(155deg, #ffffff, #f8fafc);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-hi);
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--blue));
+  opacity: 0.75;
+}
+.stat-label { color: var(--muted); font-size: 11.5px; font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-value { font-size: 27px; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: -0.8px; }
+.stat-sub { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
+
+.btn {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 13px; font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.btn:hover { filter: brightness(1.12); transform: translateY(-1px); border-color: rgba(255,255,255,0.22); }
+.btn:active { transform: translateY(0); }
+.btn-primary {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.3);
+}
+.btn-success {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+}
+.btn-danger {
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  border-color: rgba(251, 113, 133, 0.4);
+  color: #fff;
+}
+.btn-blue {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+}
+.btn-purple {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #fff;
+}
+.btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+
+input, select, textarea {
+  background: rgba(8, 11, 18, 0.75);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-family: inherit;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+body.light-mode input, body.light-mode select, body.light-mode textarea {
+  background: #f8fafc;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+}
+label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+.toolbar {
+  display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;
+}
+.toolbar input, .toolbar select { width: auto; min-width: 170px; }
+
+.table-wrap {
+  overflow-x: auto;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(8, 11, 18, 0.45);
+}
+body.light-mode .table-wrap { background: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td {
+  padding: 11px 13px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  background: rgba(22, 29, 49, 0.85);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+body.light-mode th { background: #f1f5f9; color: #475569; }
+tr:hover td { background: rgba(245, 158, 11, 0.05); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 99px;
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.badge-green { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+.badge-gray { background: rgba(148,163,184,0.14); color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }
+.badge-blue { background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
+.badge-orange { background: rgba(249,115,22,0.16); color: #fb923c; border: 1px solid rgba(249,115,22,0.3); }
+.badge-red { background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+.badge-purple { background: rgba(167,139,250,0.16); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.3); }
+
+body.light-mode .badge-green { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+body.light-mode .badge-gray { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+body.light-mode .badge-blue { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+body.light-mode .badge-orange { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+body.light-mode .badge-red { background: #ffe4e6; color: #9f1239; border-color: #fecdd3; }
+body.light-mode .badge-purple { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+
+.tab-pane { display: none; animation: fadeTab 0.18s ease; }
+.tab-pane.active { display: block; }
+@keyframes fadeTab {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(4, 6, 12, 0.78);
+  backdrop-filter: blur(6px);
+  display: none; align-items: center; justify-content: center;
+  z-index: 200; padding: 18px;
+}
+.modal-backdrop.show { display: flex; }
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 1060px; width: 100%;
+  max-height: 92vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 25px 70px rgba(0,0,0,0.75);
+}
+.modal-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(255, 255, 255, 0.02);
+}
+.modal-header h3 { font-size: 16px; font-weight: 800; }
+.modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+.modal-footer {
+  padding: 13px 22px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: flex-end; gap: 8px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 6px;
+  background: rgba(8, 11, 18, 0.55);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+body.light-mode .item-grid { background: #f8fafc; }
+.item-slot {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex; align-items: center; gap: 9px;
+  font-size: 12px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.item-slot:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+.item-slot img {
+  width: 32px; height: 32px; object-fit: contain;
+  background: rgba(255, 255, 255, 0.04); border-radius: 7px; padding: 2px;
+  flex-shrink: 0;
+}
+.item-slot .info { flex: 1; min-width: 0; }
+.item-slot .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-slot .sub { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.toast-box {
+  position: fixed; bottom: 22px; right: 22px;
+  z-index: 400; display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  background: rgba(15, 20, 34, 0.96);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--green);
+  padding: 12px 16px;
+  border-radius: 10px;
+  box-shadow: 0 12px 35px rgba(0,0,0,0.55);
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 260px;
+  animation: toastIn 0.2s ease;
+}
+body.light-mode .toast { background: #fff; }
+.toast.err { border-left-color: var(--red); }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 10px; }
+
+.quick-preset {
+  display: inline-flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.quick-preset button {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+}
+.quick-preset button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.mobile-tabbar, .mobile-menu-overlay { display: none; }
+
+@media (max-width: 900px) {
+  .sidebar { display: none !important; }
+  .main {
+    margin-left: 0 !important;
+    max-width: 100vw !important;
+    padding: 12px 12px 92px !important;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: rgba(11, 15, 25, 0.94);
+    backdrop-filter: blur(14px);
+    margin: -12px -12px 14px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  body.light-mode .topbar { background: rgba(255, 255, 255, 0.94); }
+  .topbar h2 { font-size: 16px; }
+  .global-search { width: 100%; order: 3; min-width: 0; }
+  .global-search .gs-kbd { display: none; }
+
+  .grid-6, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; gap: 12px; }
+  .stat-card { padding: 12px 13px; }
+  .stat-value { font-size: 20px; }
+  .stat-label { font-size: 10.5px; }
+  .card { padding: 14px; border-radius: 12px; }
+  .toolbar input, .toolbar select { width: 100%; min-width: 0; }
+  th, td { padding: 9px 10px; font-size: 12px; }
+
+  .modal-backdrop { padding: 0; align-items: flex-end; }
+  .modal {
+    max-width: 100vw !important;
+    width: 100vw !important;
+    max-height: 93vh !important;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    height: 64px;
+    background: rgba(11, 15, 25, 0.97);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    z-index: 160;
+    padding: 4px 6px env(safe-area-inset-bottom, 4px);
+  }
+  body.light-mode .mobile-tabbar { background: rgba(255, 255, 255, 0.98); }
+  .mob-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mob-tab .m-ico { font-size: 18px; line-height: 1.1; }
+  .mob-tab.active {
+    color: var(--accent);
+    background: rgba(245, 158, 11, 0.14);
+  }
+
+  .mobile-menu-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 12, 0.86);
+    backdrop-filter: blur(10px);
+    z-index: 180;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .mobile-menu-overlay.show { display: flex; }
+  .mobile-menu-sheet {
+    width: 100%;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    padding: 18px 16px 84px;
+  }
+  .mobile-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .mobile-menu-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    font-family: inherit;
+  }
+  .mobile-menu-item.active {
+    border-color: var(--accent);
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+  }
+  .mobile-menu-item .mm-ico { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">忍</div>
+    <div>
+      <h1>NSO PANEL</h1>
+      <small>Ninja School Manager</small>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-group-label">Điều hành</div>
+    <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard', this)">
+      <span class="ico">📊</span> Tổng quan
+    </button>
+    <button class="nav-btn" data-tab="players" onclick="switchTab('players', this)">
+      <span class="ico">👤</span> Người chơi <span class="nav-count" id="navOnlineCount">0</span>
+    </button>
+    <button class="nav-btn" data-tab="bots" onclick="switchTab('bots', this)">
+      <span class="ico">🤖</span> Trung tâm Bot <span class="nav-count" id="navBotCount">0</span>
+    </button>
+
+    <div class="nav-group-label">Dữ liệu & Sự kiện</div>
+    <button class="nav-btn" data-tab="items" onclick="switchTab('items', this)">
+      <span class="ico">🎒</span> Kho Vật phẩm
+    </button>
+    <button class="nav-btn" data-tab="accounts" onclick="switchTab('accounts', this)">
+      <span class="ico">🔑</span> Tài khoản
+    </button>
+    <button class="nav-btn" data-tab="giftcodes" onclick="switchTab('giftcodes', this)">
+      <span class="ico">🎁</span> Giftcode
+    </button>
+
+    <div class="nav-group-label">Hệ thống</div>
+    <button class="nav-btn" data-tab="notify" onclick="switchTab('notify', this)">
+      <span class="ico">📢</span> Thông báo & Phát quà
+    </button>
+  </nav>
+  <div class="server-status">
+    <div><span class="dot"></span><strong id="stOnlineText">Server đang chạy</strong></div>
+    <div id="stSubText" style="margin-top:4px" class="mono">EXP x10 • Port 14444</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <h2 id="pageTitle">📊 Tổng quan Server</h2>
+    <div class="topbar-actions">
+      <div class="global-search">
+        <span class="gs-ico">🔍</span>
+        <input id="globalPlayerSearch" placeholder="Tìm nhanh nhân vật..." onkeydown="if(event.key==='Enter')quickFindPlayer()">
+        <span class="gs-kbd">Ctrl+K</span>
+      </div>
+      <button class="btn" onclick="toggleTheme()" id="themeBtn" title="Đổi giao diện Sáng / Tối">🌙 Giao diện</button>
+      <button class="btn" onclick="refreshCurrentTab()">🔄 Làm mới</button>
+      <button class="btn btn-success" onclick="saveAllPlayers()">💾 Lưu tất cả</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: DASHBOARD -->
+  <section id="tab-dashboard" class="tab-pane active">
+    <div class="grid grid-6" style="margin-bottom:18px">
+      <div class="stat-card">
+        <div class="stat-label">Người chơi Online</div>
+        <div class="stat-value" id="dOnline" style="color:var(--green)">0</div>
+        <div class="stat-sub" id="dOnlineBreak">Người thật: 0 • Bot: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tài khoản</div>
+        <div class="stat-value" id="dAccounts">0</div>
+        <div class="stat-sub" id="dAccountSub">Người thật: 0 • Bot: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Nhân vật</div>
+        <div class="stat-value" id="dPlayers">0</div>
+        <div class="stat-sub" id="dTasksCount">43 nhiệm vụ chính</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bot đang hoạt động</div>
+        <div class="stat-value" id="dBotActive" style="color:var(--accent)">0</div>
+        <div class="stat-sub" id="dBotSub">Đi dạo: 0 • Farm: 0 • Boss: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tổng số Bot</div>
+        <div class="stat-value" id="dBotTotal" style="color:var(--blue)">0</div>
+        <div class="stat-sub" id="dMapsCount">165 bản đồ</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Hệ thống</div>
+        <div class="stat-value" id="dRam" style="color:var(--yellow)">0 MB</div>
+        <div class="stat-sub" id="dUptime">Thời gian chạy: 0m</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-title">
+        <span>⚡ Bảng Điều Khiển Nhanh (1 Chạm)</span>
+        <span class="badge badge-orange" id="dExpBadge">EXP x10</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+        <button class="btn btn-success" onclick="saveAllPlayers()">💾 Lưu dữ liệu Online</button>
+        <button class="btn btn-primary" onclick="openQuickNotify()">📢 Phát thông báo nhanh</button>
+        <button class="btn btn-blue" onclick="switchTab('notify')">🎁 Phát quà toàn Server</button>
+        <button class="btn" onclick="openExpModal()">⚡ Đổi tỉ lệ EXP Server</button>
+        <button class="btn btn-purple" onclick="switchTab('bots')">🤖 Tạo hàng loạt Bot</button>
+        <button class="btn btn-success" onclick="allBots('enable')">▶ Bật tất cả Bot</button>
+        <button class="btn btn-danger" onclick="allBots('disable')">⏸ Tắt tất cả Bot</button>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>🏆 Top 10 Cao Thủ Ninja</span>
+          <button class="btn btn-sm" onclick="switchTab('players')">Xem tất cả →</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Nhân vật</th><th>Phái / Level</th><th>Xu / Lượng</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody id="topPlayersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🟢 Đang Online trong Server</span>
+          <button class="btn btn-sm" onclick="loadDashboard()">Làm mới</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Nhân vật</th><th>Bản đồ</th><th>Loại</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody id="onlinePlayersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PLAYERS -->
+  <section id="tab-players" class="tab-pane">
+    <div class="card">
+      <div class="toolbar">
+        <input id="pSearch" placeholder="🔍 Tìm tên nhân vật, tài khoản hoặc ID..." oninput="scheduleLoadPlayers()" style="min-width:270px">
+        <select id="pFilter" onchange="loadPlayers()">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="online">🟢 Đang Online</option>
+          <option value="offline">⚪ Đang Offline</option>
+        </select>
+        <select id="pType" onchange="loadPlayers()">
+          <option value="all">Tất cả (Người thật + Bot)</option>
+          <option value="human">👤 Chỉ Người chơi thật</option>
+          <option value="bot">🤖 Chỉ Bot</option>
+        </select>
+        <select id="pClass" onchange="loadPlayers()">
+          <option value="-1">Tất cả Môn phái</option>
+          <option value="0">Chưa vào trường</option>
+          <option value="1">🗡️ Ninja Kiếm</option>
+          <option value="2">🎯 Ninja Tiêu</option>
+          <option value="3">❄️ Ninja Kunai</option>
+          <option value="4">🏹 Ninja Cung</option>
+          <option value="5">⚔️ Ninja Đao</option>
+          <option value="6">🪭 Ninja Quạt</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadPlayers()">Tìm kiếm</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nhân vật</th>
+              <th>Tài khoản</th>
+              <th>Môn phái & Level</th>
+              <th>Nhiệm vụ hiện tại</th>
+              <th>Xu / Yên / Lượng</th>
+              <th>Bản đồ</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="playersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BOTS -->
+  <section id="tab-bots" class="tab-pane">
+    <div class="grid grid-6" style="margin-bottom:16px">
+      <div class="stat-card">
+        <div class="stat-label">Tổng số Bot</div>
+        <div class="stat-value" id="bTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đang Online</div>
+        <div class="stat-value" id="bActive" style="color:var(--green)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đã tắt</div>
+        <div class="stat-value" id="bDisabled" style="color:var(--muted)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Đi dạo Làng/Trường</div>
+        <div class="stat-value" id="bWander" style="color:var(--blue)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tàn sát Quái</div>
+        <div class="stat-value" id="bFarm" style="color:var(--yellow)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Săn Boss</div>
+        <div class="stat-value" id="bBoss" style="color:var(--red)">0</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">
+        <span>➕ Tạo Hàng Loạt Bot Mới (Tự Động Trang Bị Vũ Khí +16, Cải Trang & Thú Cưỡi VIP)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-primary" onclick="quickSpawnBots(1)">⚡ +1 Bot nhanh</button>
+          <button class="btn btn-sm btn-success" onclick="quickSpawnBots(10)">🚀 +10 Bot nhanh</button>
+          <button class="btn btn-sm btn-blue" onclick="quickSpawnBots(25)">🔥 +25 Bot nhanh</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Số lượng Bot (1 - 100)</label>
+          <input id="botCount" type="number" value="10" min="1" max="100">
+        </div>
+        <div>
+          <label>Tên riêng (để trống = tên Ninja ngẫu nhiên)</label>
+          <input id="botCustomName" placeholder="VD: Sasuke, Naruto...">
+        </div>
+        <div>
+          <label>Môn phái</label>
+          <select id="botClassId">
+            <option value="0">🎲 Ngẫu nhiên 6 Phái</option>
+            <option value="1">🗡️ Ninja Kiếm (Hirosaki)</option>
+            <option value="2">🎯 Ninja Tiêu (Hirosaki)</option>
+            <option value="3">❄️ Ninja Kunai (Ookaza)</option>
+            <option value="4">🏹 Ninja Cung (Ookaza)</option>
+            <option value="5">⚔️ Ninja Đao (Haruna)</option>
+            <option value="6">🪭 Ninja Quạt (Haruna)</option>
+          </select>
+        </div>
+        <div>
+          <label>Cấp độ (0 = Ngẫu nhiên 45-115)</label>
+          <input id="botLevel" type="number" value="0" min="0" max="130">
+        </div>
+        <div>
+          <label>Bản đồ xuất hiện</label>
+          <select id="botMapId">
+            <option value="-1">🗺️ Tự động phân bổ Làng / Trường / Bãi train</option>
+          </select>
+        </div>
+        <div>
+          <label>Nhiệm vụ AI của Bot</label>
+          <select id="botJob">
+            <option value="auto">🤖 Tự động (Đi dạo + Tàn sát quái)</option>
+            <option value="wander">🚶 Đi dạo Làng & Trường học</option>
+            <option value="farm">⚔️ Tàn sát Quái luyện cấp</option>
+            <option value="boss">👹 Săn Boss</option>
+          </select>
+        </div>
+        <div>
+          <label>Ngoại hình & Trang bị</label>
+          <select id="botVipLook">
+            <option value="true">✨ Mặc Cải trang VIP + Thú cưỡi VIP + Vũ khí +16</option>
+            <option value="false"> Mặc đồ cơ bản</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" style="width:100%" onclick="createBots()">➕ Tạo & Thả Bot Vào Server</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="bSearch" placeholder="🔍 Tìm tên Bot hoặc bản đồ..." oninput="renderBots()">
+        <select id="bFilter" onchange="renderBots()">
+          <option value="all">Tất cả Bot</option>
+          <option value="active">🟢 Đang Online</option>
+          <option value="disabled">⚪ Đã tắt</option>
+          <option value="wander">🚶 Đi dạo</option>
+          <option value="farm">⚔️ Tàn sát quái</option>
+          <option value="boss">👹 Săn Boss</option>
+        </select>
+        <button class="btn btn-success" onclick="allBots('enable')">▶ Bật tất cả Bot</button>
+        <button class="btn btn-danger" onclick="allBots('disable')">⏸ Tắt tất cả Bot</button>
+        <button class="btn btn-purple" onclick="randomizeAllBotsLook()">✨ Đổi Cải trang & Thú cưỡi toàn bộ Bot</button>
+        <button class="btn btn-blue" onclick="openAssignJobModal(null)">🎯 Giao việc / Đổi Map cho nhóm đang lọc</button>
+        <button class="btn btn-danger" onclick="deleteAllBotsConfirm()">🗑 Xóa toàn bộ Bot</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tên Bot</th>
+              <th>Môn phái & Level</th>
+              <th>Hoạt động AI</th>
+              <th>Bản đồ hiện tại</th>
+              <th>HP / MP</th>
+              <th>Yên</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="botsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ITEMS -->
+  <section id="tab-items" class="tab-pane">
+    <div class="card">
+      <div class="toolbar">
+        <input id="iSearch" placeholder="🔍 Tìm kiếm theo tên hoặc ID vật phẩm..." oninput="scheduleLoadItems()" style="min-width:280px">
+        <select id="iType" onchange="loadItems()">
+          <option value="-1">Tất cả loại vật phẩm</option>
+          <option value="1">1 - Vũ khí</option>
+          <option value="0">0 - Nón</option>
+          <option value="2">2 - Áo</option>
+          <option value="3">3 - Dây chuyền</option>
+          <option value="4">4 - Găng tay</option>
+          <option value="5">5 - Nhẫn</option>
+          <option value="6">6 - Quần</option>
+          <option value="7">7 - Ngọc bội</option>
+          <option value="8">8 - Giày</option>
+          <option value="9">9 - Bùa</option>
+          <option value="10">10 - Thú nuôi / Mặt nạ / Cải trang</option>
+          <option value="11">11 - Mặt nạ / Cải trang nhân vật</option>
+          <option value="12">12 - Yoroi / Áo choàng</option>
+          <option value="14">14 - Pháp khí</option>
+          <option value="29">29 - Thú cưỡi (Sói / Xe / Phượng Hoàng / Hổ)</option>
+          <option value="26">26 - Đá nâng cấp</option>
+          <option value="27">27 - Vật phẩm sự kiện / Tiêu hao</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadItems()">Tìm kiếm</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Icon</th>
+              <th>ID</th>
+              <th>Tên vật phẩm</th>
+              <th>Loại</th>
+              <th>Giới tính</th>
+              <th>Yêu cầu Level</th>
+              <th>Mô tả</th>
+              <th>Gửi nhanh</th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: ACCOUNTS -->
+  <section id="tab-accounts" class="tab-pane">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">➕ Tạo / Cập nhật nhanh Tài khoản</div>
+      <div class="form-row">
+        <div><label>Tài khoản (Username)</label><input id="accUser" placeholder="username"></div>
+        <div><label>Mật khẩu</label><input id="accPass" placeholder="password" value="1"></div>
+        <div><label>Lượng</label><input id="accLuong" type="number" value="500000"></div>
+        <div><label>Tổng nạp (VNĐ / Coin)</label><input id="accNap" type="number" value="1000000"></div>
+        <div>
+          <label>Quyền / Trạng thái</label>
+          <select id="accRole">
+            <option value="user">Người chơi (Kích hoạt)</option>
+            <option value="admin">Quản trị viên (Admin)</option>
+            <option value="ban">Khóa tài khoản (Ban)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" style="width:100%" onclick="saveQuickAccount()">💾 Lưu tài khoản</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="aSearch" placeholder="🔍 Tìm kiếm username hoặc tên nhân vật..." oninput="scheduleLoadAccounts()" style="min-width:260px">
+        <button class="btn btn-primary" onclick="loadAccounts()">Tìm kiếm</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tài khoản</th>
+              <th>Mật khẩu</th>
+              <th>Nhân vật</th>
+              <th>Lượng</th>
+              <th>Tổng nạp</th>
+              <th>Quyền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="accountsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: GIFTCODES -->
+  <section id="tab-giftcodes" class="tab-pane">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">🎁 Tạo / Cập nhật Mã Giftcode</div>
+      <div class="form-row">
+        <div><label>Mã Giftcode</label><input id="gcCode" placeholder="VD: TANTHUNSO"></div>
+        <div><label>Thưởng Xu</label><input id="gcXu" type="number" value="50000000"></div>
+        <div><label>Thưởng Yên</label><input id="gcYen" type="number" value="50000000"></div>
+        <div><label>Thưởng Lượng</label><input id="gcGold" type="number" value="50000"></div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Vật phẩm đính kèm (ID + Số lượng)</label>
+          <div style="display:flex;gap:6px">
+            <input id="gcPickItemId" type="number" placeholder="ID item (VD: 523)" style="width:140px">
+            <button class="btn" onclick="openItemPicker('gcPickItemId')">🔍 Chọn</button>
+            <input id="gcPickItemQty" type="number" value="1" min="1" style="width:90px" placeholder="SL">
+            <button class="btn btn-blue" onclick="addGiftcodeItem()">+ Thêm vào Code</button>
+          </div>
+        </div>
+        <div>
+          <label>JSON danh sách vật phẩm</label>
+          <input id="gcItems" class="mono" value="[]">
+        </div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" style="width:100%" onclick="saveGiftcode()">💾 Lưu Giftcode</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📋 Danh sách Giftcode hiện có</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Mã Giftcode</th><th>Xu</th><th>Yên</th><th>Lượng</th><th>Vật phẩm</th><th>Ngày tạo</th><th>Thao tác</th></tr>
+          </thead>
+          <tbody id="giftcodesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 7: NOTIFY & GIFT ALL -->
+  <section id="tab-notify" class="tab-pane">
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-title">📢 Phát Thông Báo & Điều Chỉnh Tỉ Lệ EXP Server</div>
+        <label>Nội dung thông báo gửi tới toàn bộ người chơi đang Online</label>
+        <textarea id="notifyMsg" rows="3" placeholder="Nhập thông báo hệ thống..."></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="sendBroadcast()">📢 Gửi thông báo ngay</button>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+        <div class="card-title">⚡ Thay đổi Tỉ lệ EXP Server (Không cần khởi động lại)</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="serverExpInput" type="number" value="10" min="1" max="10000" style="max-width:140px">
+          <button class="btn btn-success" onclick="applyExpRate()">⚡ Áp dụng EXP</button>
+        </div>
+        <div class="quick-preset">
+          <button onclick="document.getElementById('serverExpInput').value=10;applyExpRate()">x10</button>
+          <button onclick="document.getElementById('serverExpInput').value=50;applyExpRate()">x50</button>
+          <button onclick="document.getElementById('serverExpInput').value=100;applyExpRate()">x100</button>
+          <button onclick="document.getElementById('serverExpInput').value=500;applyExpRate()">x500</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🎁 Phát Quà Toàn Bộ Người Chơi Đang Online</div>
+        <div class="form-row">
+          <div>
+            <label>Vật phẩm (ID, để 0 nếu chỉ tặng tiền)</label>
+            <div style="display:flex;gap:6px">
+              <input id="gaItemId" type="number" value="0">
+              <button class="btn" onclick="openItemPicker('gaItemId')">🔍 Chọn</button>
+            </div>
+          </div>
+          <div>
+            <label>Số lượng</label>
+            <input id="gaQty" type="number" value="1" min="1">
+          </div>
+          <div>
+            <label>Nâng cấp (+0 đến +16)</label>
+            <input id="gaUpgrade" type="number" value="0" min="0" max="16">
+          </div>
+        </div>
+        <div class="form-row">
+          <div><label>Tặng thêm Xu</label><input id="gaXu" type="number" value="0"></div>
+          <div><label>Tặng thêm Yên</label><input id="gaYen" type="number" value="0"></div>
+          <div><label>Tặng thêm Lượng</label><input id="gaLuong" type="number" value="0"></div>
+        </div>
+        <label>Lời nhắn thông báo khi phát quà</label>
+        <input id="gaMessage" placeholder="VD: Admin phát quà sự kiện buổi tối!">
+        <div style="margin-top:12px">
+          <button class="btn btn-success" style="width:100%" onclick="sendGiftAll()">🎁 Phát Quà Toàn Server Ngay</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- MOBILE BOTTOM TABBAR -->
+<nav class="mobile-tabbar">
+  <button class="mob-tab active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="m-ico">📊</span><span>Tổng quan</span></button>
+  <button class="mob-tab" data-tab="players" onclick="switchTab('players')"><span class="m-ico">👤</span><span>Người chơi</span></button>
+  <button class="mob-tab" data-tab="bots" onclick="switchTab('bots')"><span class="m-ico">🤖</span><span>Bot AI</span></button>
+  <button class="mob-tab" data-tab="items" onclick="switchTab('items')"><span class="m-ico">🎒</span><span>Vật phẩm</span></button>
+  <button class="mob-tab" onclick="toggleMobileMenu(true)"><span class="m-ico">☰</span><span>Menu</span></button>
+</nav>
+
+<div id="mobileMenuOverlay" class="mobile-menu-overlay" onclick="if(event.target===this)toggleMobileMenu(false)">
+  <div class="mobile-menu-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>☰ Danh mục Quản trị NSO</strong>
+      <button class="btn btn-sm" onclick="toggleMobileMenu(false)">✕ Đóng</button>
+    </div>
+    <div class="mobile-menu-grid">
+      <button class="mobile-menu-item" data-tab="dashboard" onclick="switchTab('dashboard');toggleMobileMenu(false)"><span class="mm-ico">📊</span>Tổng quan</button>
+      <button class="mobile-menu-item" data-tab="players" onclick="switchTab('players');toggleMobileMenu(false)"><span class="mm-ico">👤</span>Người chơi</button>
+      <button class="mobile-menu-item" data-tab="bots" onclick="switchTab('bots');toggleMobileMenu(false)"><span class="mm-ico">🤖</span>Trung tâm Bot</button>
+      <button class="mobile-menu-item" data-tab="items" onclick="switchTab('items');toggleMobileMenu(false)"><span class="mm-ico">🎒</span>Kho Vật phẩm</button>
+      <button class="mobile-menu-item" data-tab="accounts" onclick="switchTab('accounts');toggleMobileMenu(false)"><span class="mm-ico">🔑</span>Tài khoản</button>
+      <button class="mobile-menu-item" data-tab="giftcodes" onclick="switchTab('giftcodes');toggleMobileMenu(false)"><span class="mm-ico">🎁</span>Giftcode</button>
+      <button class="mobile-menu-item" data-tab="notify" onclick="switchTab('notify');toggleMobileMenu(false)"><span class="mm-ico">📢</span>Thông báo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 1: PLAYER PROFILE & EDITOR (WORKS ONLINE & OFFLINE) -->
+<div id="playerModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('playerModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3 id="pmTitle">Hồ sơ nhân vật</h3>
+        <div id="pmSub" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" onclick="reloadCurrentPlayer()">🔄 Tải lại</button>
+        <button class="btn btn-sm" onclick="closeModal('playerModal')">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <!-- ROW 1: MONEY & TASK EDITOR -->
+      <div class="grid grid-2" style="margin-bottom:16px">
+        <!-- MONEY -->
+        <div class="card">
+          <div class="card-title">
+            <span>💰 Cộng / Trừ Tiền (Tác dụng ngay cả khi đang Online)</span>
+          </div>
+          <div class="form-row">
+            <div><label>Xu hiện có</label><input id="pmCurXu" disabled class="mono"></div>
+            <div><label>Yên hiện có</label><input id="pmCurYen" disabled class="mono"></div>
+            <div><label>Lượng hiện có</label><input id="pmCurLuong" disabled class="mono"></div>
+          </div>
+          <div class="form-row">
+            <div><label>Cộng / Trừ Xu</label><input id="pmAddXu" type="number" value="0"></div>
+            <div><label>Cộng / Trừ Yên</label><input id="pmAddYen" type="number" value="0"></div>
+            <div><label>Cộng / Trừ Lượng</label><input id="pmAddLuong" type="number" value="0"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div class="quick-preset">
+              <button onclick="quickMoney(100000000,0,0)">+100M Xu</button>
+              <button onclick="quickMoney(0,100000000,0)">+100M Yên</button>
+              <button onclick="quickMoney(0,0,100000)">+100K Lượng</button>
+              <button onclick="quickMoney(500000000,500000000,500000)">+Full Tiền VIP</button>
+            </div>
+            <button class="btn btn-success" onclick="applyPlayerMoney()">💾 Cập nhật Tiền</button>
+          </div>
+        </div>
+
+        <!-- TASK EDITOR -->
+        <div class="card">
+          <div class="card-title">
+            <span>📜 Chỉnh Nhiệm Vụ Chính (Task Editor)</span>
+            <span class="badge badge-blue" id="pmTaskBadge">NV #0</span>
+          </div>
+          <div class="form-row">
+            <div style="grid-column:span 2">
+              <label>Chọn Nhiệm vụ chính (0 - 42)</label>
+              <select id="pmTaskId" onchange="onTaskSelectChange()"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div style="grid-column:span 2">
+              <label>Bước nhiệm vụ (Step Index)</label>
+              <select id="pmTaskIndex" onchange="onTaskStepChange()"></select>
+            </div>
+            <div>
+              <label>Số lượng đã làm (Count)</label>
+              <input id="pmTaskCount" type="number" value="0" min="0">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <button class="btn btn-primary" onclick="applyPlayerTask('set')">💾 Lưu Nhiệm Vụ</button>
+            <button class="btn btn-blue" onclick="applyPlayerTask('next_step')">⏭ Qua Bước Tiếp Theo</button>
+            <button class="btn btn-success" onclick="applyPlayerTask('next_task')">⏩ Qua Nhiệm Vụ Kế Tiếp</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: STATS / CLASS / SKILLS & GIVE ITEM / VIP SETS -->
+      <div class="grid grid-2" style="margin-bottom:16px">
+        <!-- STATS & CLASS -->
+        <div class="card">
+          <div class="card-title">
+            <span>⚡ Chỉ Số, Môn Phái & Kỹ Năng</span>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>Cấp độ (1 - 130)</label>
+              <input id="pmLevel" type="number" min="1" max="130">
+            </div>
+            <div>
+              <label>Môn phái</label>
+              <select id="pmClass">
+                <option value="0">0 - Chưa vào trường</option>
+                <option value="1">1 - Ninja Kiếm</option>
+                <option value="2">2 - Ninja Tiêu</option>
+                <option value="3">3 - Ninja Kunai</option>
+                <option value="4">4 - Ninja Cung</option>
+                <option value="5">5 - Ninja Đao</option>
+                <option value="6">6 - Ninja Quạt</option>
+              </select>
+            </div>
+            <div>
+              <label>Điểm Tiềm năng dư</label>
+              <input id="pmPoint" type="number" min="0">
+            </div>
+            <div>
+              <label>Điểm Kỹ năng dư</label>
+              <input id="pmSpoint" type="number" min="0">
+            </div>
+          </div>
+          <div class="form-row">
+            <div><label>Sức mạnh (STR)</label><input id="pmPot0" type="number" min="5"></div>
+            <div><label>Thân pháp (AGI)</label><input id="pmPot1" type="number" min="5"></div>
+            <div><label>Thể lực (VIT)</label><input id="pmPot2" type="number" min="5"></div>
+            <div><label>Chakra (INT)</label><input id="pmPot3" type="number" min="5"></div>
+          </div>
+          <div class="form-row">
+            <div><label>Số ô Hành trang</label><input id="pmBagCount" type="number" min="30" max="120"></div>
+            <div><label>Số ô Rương đồ</label><input id="pmBoxCount" type="number" min="30" max="120"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn btn-primary" onclick="savePlayerStats(false,false)">💾 Lưu Chỉ Số & Phái</button>
+            <button class="btn btn-blue" onclick="savePlayerStats(true,false)">📚 Học Full Chiêu Môn Phái</button>
+            <button class="btn btn-success" onclick="savePlayerStats(false,true)">🔥 Đập Đồ Đang Mặc Lên +16</button>
+          </div>
+        </div>
+
+        <!-- GIVE ITEMS & VIP SETS -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎁 Gửi Vật Phẩm & Bộ Đồ VIP Vào Túi</span>
+          </div>
+          <div class="form-row">
+            <div style="grid-column:span 2">
+              <label>ID Vật phẩm</label>
+              <div style="display:flex;gap:6px">
+                <input id="pmGiveId" type="number" placeholder="Nhập ID hoặc bấm Chọn...">
+                <button class="btn" onclick="openItemPicker('pmGiveId')">🔍 Chọn Item</button>
+              </div>
+            </div>
+            <div>
+              <label>Số lượng</label>
+              <input id="pmGiveQty" type="number" value="1" min="1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>Cấp nâng cấp (+0..+16)</label>
+              <input id="pmGiveUp" type="number" value="0" min="0" max="16">
+            </div>
+            <div>
+              <label>Hệ (0..3)</label>
+              <select id="pmGiveSys">
+                <option value="0">Mặc định</option>
+                <option value="1">Hệ Hỏa (1)</option>
+                <option value="2">Hệ Thủy (2)</option>
+                <option value="3">Hệ Phong (3)</option>
+              </select>
+            </div>
+            <div>
+              <label>Khóa</label>
+              <select id="pmGiveLock">
+                <option value="false">Không khóa</option>
+                <option value="true">Khóa</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="giveItemToCurrentPlayer()">🎒 Gửi Vật Phẩm Vào Hành Trang</button>
+
+          <label>⚡ Gửi Nhanh Trọn Bộ VIP (1 Chạm)</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:7px;margin-top:4px">
+            <button class="btn btn-sm btn-primary" onclick="giveVipSet('set_9x_16')">⚔️ Vũ Khí Thái Dương 9x (+16)</button>
+            <button class="btn btn-sm btn-blue" onclick="giveVipSet('set_mounts')">🐎 Bộ Thú Cưỡi VIP (Phượng Hoàng/Hổ)</button>
+            <button class="btn btn-sm btn-purple" onclick="giveVipSet('set_anime')">🎭 Bộ Cải Trang Anime (Naruto/Madara)</button>
+            <button class="btn btn-sm btn-success" onclick="giveVipSet('set_legend')">👑 Bộ Cải Trang Truyền Thuyết</button>
+            <button class="btn btn-sm" onclick="giveVipSet('set_pets')">🐉 Bộ Thú Nuôi & Yoroi VIP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 3: ACTIONS (TELEPORT, RENAME, KICK, DELETE) -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">🧭 Thao Tác Nhân Vật (Dịch Chuyển Map / Đổi Tên / Kick / Xóa)</div>
+        <div class="form-row">
+          <div style="grid-column:span 2">
+            <label>Dịch chuyển tới Bản đồ</label>
+            <div style="display:flex;gap:6px">
+              <select id="pmTeleportMap"></select>
+              <button class="btn btn-blue" onclick="teleportCurrentPlayer()">🧭 Dịch chuyển</button>
+            </div>
+          </div>
+          <div>
+            <label>Đổi tên nhân vật</label>
+            <div style="display:flex;gap:6px">
+              <input id="pmNewName" placeholder="Tên mới...">
+              <button class="btn" onclick="renameCurrentPlayer()">✏️ Đổi tên</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:6px">
+            <button class="btn btn-danger" onclick="kickCurrentPlayer()">⚡ Kick khỏi Server</button>
+            <button class="btn btn-danger" onclick="deleteCurrentPlayer()">🗑 Xóa nhân vật</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 4: VISUAL INVENTORIES -->
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-title">⚔️ Trang bị đang mặc & Thời trang & Thú cưỡi</div>
+          <div id="pmEquippedList" class="item-grid"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎒 Hành trang (Túi đồ)</div>
+          <div id="pmBagList" class="item-grid"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-title">📦 Rương đồ (Box)</div>
+        <div id="pmBoxList" class="item-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: ITEM PICKER -->
+<div id="itemPickerModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('itemPickerModal')">
+  <div class="modal" style="max-width:780px">
+    <div class="modal-header">
+      <h3>🔍 Chọn Vật Phẩm Từ Kho Dữ Liệu</h3>
+      <button class="btn btn-sm" onclick="closeModal('itemPickerModal')">✕ Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div class="toolbar">
+        <input id="ipSearch" placeholder="Tìm theo tên hoặc ID vật phẩm..." oninput="searchItemPicker()" style="flex:1">
+        <select id="ipType" onchange="searchItemPicker()">
+          <option value="-1">Tất cả loại</option>
+          <option value="1">Vũ khí</option>
+          <option value="11">Mặt nạ / Cải trang</option>
+          <option value="29">Thú cưỡi</option>
+          <option value="10">Thú nuôi</option>
+          <option value="12">Yoroi / Áo choàng</option>
+          <option value="26">Đá nâng cấp</option>
+          <option value="27">Tiêu hao / Sự kiện</option>
+        </select>
+      </div>
+      <div id="ipList" class="item-grid" style="max-height:420px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: ASSIGN BOT JOB / MAP -->
+<div id="botJobModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('botJobModal')">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <h3 id="bjTitle">🎯 Giao Việc & Đổi Bản Đồ Cho Bot</h3>
+      <button class="btn btn-sm" onclick="closeModal('botJobModal')">✕ Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:12px">
+        <label>Chọn Nhiệm vụ AI</label>
+        <select id="bjJob">
+          <option value="auto">🤖 Tự động (Đi dạo + Tàn sát quái)</option>
+          <option value="wander">🚶 Đi dạo Làng & Trường học</option>
+          <option value="farm">⚔️ Tàn sát Quái luyện cấp</option>
+          <option value="boss">👹 Săn Boss</option>
+        </select>
+      </div>
+      <div style="margin-bottom:12px">
+        <label>Dịch chuyển tới Bản đồ (Để Tự động nếu muốn Bot giữ nguyên / tự chọn)</label>
+        <select id="bjMapId"></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('botJobModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="submitBotJob()">✅ Áp dụng ngay</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastBox" class="toast-box"></div>
+
+<script>
+let ALL_TASKS = [];
+let ALL_MAPS = [];
+let ALL_BOTS = [];
+let CURRENT_PLAYER_ID = null;
+let CURRENT_PLAYER_DATA = null;
+let ITEM_PICKER_TARGET = null;
+let BOT_JOB_TARGET_IDS = [];
+let searchTimers = {};
+
+const CLASS_NAMES = ['Chưa vào lớp', 'Ninja Kiếm', 'Ninja Tiêu', 'Ninja Kunai', 'Ninja Cung', 'Ninja Đao', 'Ninja Quạt'];
+
+function fmt(n) {
+  return Number(n || 0).toLocaleString('vi-VN');
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(msg, isErr = false) {
+  const box = document.getElementById('toastBox');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+async function api(route, method = 'GET', body = null) {
+  const opts = { method, headers: {} };
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch('/api/panel/' + route, opts);
+  const data = await res.json();
+  if (!res.ok || data.error) {
+    throw new Error(data.error || ('HTTP ' + res.status));
+  }
+  return data;
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('light-mode');
+  const isLight = document.body.classList.contains('light-mode');
+  localStorage.setItem('nso_panel_theme', isLight ? 'light' : 'dark');
+  document.getElementById('themeBtn').textContent = isLight ? '☀️ Giao diện' : '🌙 Giao diện';
+}
+
+function toggleMobileMenu(show) {
+  document.getElementById('mobileMenuOverlay').classList.toggle('show', !!show);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+const TAB_TITLES = {
+  dashboard: '📊 Tổng quan Server',
+  players: '👤 Quản lý Người chơi (Online & Offline)',
+  bots: '🤖 Trung tâm Điều khiển Bot AI',
+  items: '🎒 Kho Dữ liệu Vật phẩm',
+  accounts: '🔑 Quản lý Tài khoản',
+  giftcodes: '🎁 Quản lý Mã Giftcode',
+  notify: '📢 Thông báo & Phát quà Toàn Server'
+};
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  const pane = document.getElementById('tab-' + tab);
+  if (pane) pane.classList.add('active');
+
+  document.querySelectorAll('.nav-btn, .mob-tab, .mobile-menu-item').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+  });
+  document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || 'NSO Panel';
+
+  if (tab === 'dashboard') loadDashboard();
+  else if (tab === 'players') loadPlayers();
+  else if (tab === 'bots') loadBots();
+  else if (tab === 'items') loadItems();
+  else if (tab === 'accounts') loadAccounts();
+  else if (tab === 'giftcodes') loadGiftcodes();
+}
+
+function refreshCurrentTab() {
+  const active = document.querySelector('.nav-btn.active');
+  const tab = active ? active.getAttribute('data-tab') : 'dashboard';
+  switchTab(tab);
+  toast('Đã làm mới dữ liệu!');
+}
+
+async function initMetadata() {
+  try {
+    const [tasksRes, mapsRes] = await Promise.all([api('tasks'), api('maps')]);
+    ALL_TASKS = tasksRes.tasks || [];
+    ALL_MAPS = mapsRes.maps || [];
+
+    const mapOptsAuto = '<option value="-1">🗺️ Tự động phân bổ Làng / Trường / Bãi train</option>' +
+      ALL_MAPS.map(m => `<option value="${m.id}">[${m.id}] ${esc(m.name)}</option>`).join('');
+    document.getElementById('botMapId').innerHTML = mapOptsAuto;
+    document.getElementById('bjMapId').innerHTML = mapOptsAuto;
+
+    document.getElementById('pmTeleportMap').innerHTML =
+      ALL_MAPS.map(m => `<option value="${m.id}">[${m.id}] ${esc(m.name)}</option>`).join('');
+
+    document.getElementById('pmTaskId').innerHTML =
+      ALL_TASKS.map(t => `<option value="${t.taskId}">NV #${t.taskId}: ${esc(t.name)}</option>`).join('');
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function loadDashboard() {
+  try {
+    const s = await api('stats');
+    document.getElementById('dOnline').textContent = fmt(s.online);
+    document.getElementById('dOnlineBreak').textContent = `Người thật: ${fmt(s.onlineHumans)} • Bot: ${fmt(s.onlineBots)}`;
+    document.getElementById('dAccounts').textContent = fmt(s.totalAccounts);
+    document.getElementById('dAccountSub').textContent = `Người thật: ${fmt(s.humanAccounts)} • Bot: ${fmt(s.botAccounts)}`;
+    document.getElementById('dPlayers').textContent = fmt(s.totalPlayers);
+    document.getElementById('dTasksCount').textContent = `${fmt(s.totalTasks || 43)} nhiệm vụ chính`;
+    document.getElementById('dBotActive').textContent = fmt(s.activeBots);
+    document.getElementById('dBotSub').textContent = `Đi dạo: ${fmt(s.botWander)} • Farm: ${fmt(s.botFarm)} • Boss: ${fmt(s.botBoss)}`;
+    document.getElementById('dBotTotal').textContent = fmt(s.totalBots);
+    document.getElementById('dMapsCount').textContent = `${fmt(s.totalMaps || 165)} bản đồ`;
+    document.getElementById('dRam').textContent = `${fmt(s.usedRamMb)} / ${fmt(s.maxRamMb)} MB`;
+    const mins = Math.floor((s.uptimeSec || 0) / 60);
+    document.getElementById('dUptime').textContent = `Uptime: ${mins} phút • ${s.threads} luồng`;
+    document.getElementById('dExpBadge').textContent = `EXP x${s.expRate || 1}`;
+    document.getElementById('stSubText').textContent = `EXP x${s.expRate || 1} • Online: ${s.online}`;
+    document.getElementById('navOnlineCount').textContent = s.online || 0;
+    document.getElementById('navBotCount').textContent = s.activeBots || 0;
+    document.getElementById('serverExpInput').value = s.expRate || 10;
+
+    const topBody = document.getElementById('topPlayersBody');
+    topBody.innerHTML = (s.topPlayers || []).map((p, idx) => `
+      <tr style="cursor:pointer" onclick="openPlayer(${p.id})">
+        <td><strong>#${idx + 1}</strong></td>
+        <td><strong>${esc(p.name)}</strong> ${p.isBot ? '<span class="badge badge-purple">BOT</span>' : ''}</td>
+        <td><span class="badge badge-blue">${esc(p.className)}</span> <strong>Lv.${p.level}</strong></td>
+        <td class="mono">${fmt(p.xu)} Xu • ${fmt(p.luong)} Lượng</td>
+        <td>${p.online ? '<span class="badge badge-green">Online</span>' : '<span class="badge badge-gray">Offline</span>'}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Chưa có nhân vật</td></tr>';
+
+    const onlBody = document.getElementById('onlinePlayersBody');
+    onlBody.innerHTML = (s.onlineList || []).map(p => `
+      <tr>
+        <td class="mono">#${p.id}</td>
+        <td><strong>${esc(p.name)}</strong> <small style="color:var(--muted)">(Lv.${p.level} ${esc(p.className)})</small></td>
+        <td>${esc(p.mapName)} <small style="color:var(--muted)">Khu ${p.zoneId}</small></td>
+        <td>${p.isBot ? '<span class="badge badge-purple">🤖 Bot</span>' : '<span class="badge badge-green">👤 Người</span>'}</td>
+        <td><button class="btn btn-sm btn-primary" onclick="openPlayer(${p.id})">⚙️ Chỉnh sửa</button></td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Chưa có ai đang online</td></tr>';
+  } catch (e) {
+    toast('Lỗi tải tổng quan: ' + e.message, true);
+  }
+}
+
+function scheduleLoadPlayers() {
+  clearTimeout(searchTimers.players);
+  searchTimers.players = setTimeout(loadPlayers, 250);
+}
+
+async function loadPlayers() {
+  try {
+    const q = encodeURIComponent(document.getElementById('pSearch').value.trim());
+    const filter = document.getElementById('pFilter').value;
+    const type = document.getElementById('pType').value;
+    const cls = document.getElementById('pClass').value;
+    const res = await api(`players?q=${q}&filter=${filter}&type=${type}&classId=${cls}`);
+    const body = document.getElementById('playersBody');
+    body.innerHTML = (res.players || []).map(p => `
+      <tr>
+        <td class="mono">#${p.id}</td>
+        <td>
+          <strong>${esc(p.name)}</strong>
+          ${p.isBot ? '<span class="badge badge-purple">🤖 Bot</span>' : ''}
+        </td>
+        <td class="mono">${esc(p.username)}</td>
+        <td><span class="badge badge-blue">${esc(p.className)}</span> <strong>Lv.${p.level}</strong></td>
+        <td>
+          <span class="badge badge-orange">NV #${p.taskId}: ${esc(p.taskName)}</span>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Bước ${p.taskIndex} (${p.taskCount})</div>
+        </td>
+        <td class="mono" style="font-size:12px">
+          <div>Xu: <strong style="color:var(--yellow)">${fmt(p.xu)}</strong></div>
+          <div>Yên: ${fmt(p.yen)} • Lượng: <strong style="color:var(--blue)">${fmt(p.luong)}</strong></div>
+        </td>
+        <td>${esc(p.mapName)}</td>
+        <td>${p.online ? '<span class="badge badge-green">🟢 Online</span>' : '<span class="badge badge-gray">⚪ Offline</span>'}</td>
+        <td>
+          <button class="btn btn-sm btn-primary" onclick="openPlayer(${p.id})">⚙️ Hồ sơ / Chỉnh NV</button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Không tìm thấy nhân vật phù hợp</td></tr>';
+  } catch (e) {
+    toast('Lỗi tải danh sách người chơi: ' + e.message, true);
+  }
+}
+
+async function quickFindPlayer() {
+  const q = document.getElementById('globalPlayerSearch').value.trim();
+  if (!q) return;
+  document.getElementById('pSearch').value = q;
+  switchTab('players');
+}
+
+async function openPlayer(id) {
+  try {
+    CURRENT_PLAYER_ID = id;
+    const p = await api('player?id=' + id);
+    CURRENT_PLAYER_DATA = p;
+
+    document.getElementById('pmTitle').innerHTML =
+      `👤 ${esc(p.name)} <span class="badge ${p.online ? 'badge-green' : 'badge-gray'}">${p.online ? '🟢 Đang Online' : '⚪ Offline'}</span>` +
+      (p.isBot ? ' <span class="badge badge-purple">🤖 Bot</span>' : '');
+    document.getElementById('pmSub').textContent =
+      `ID: #${p.id} • Tài khoản: ${p.username} • Bản đồ: ${p.mapName} (${p.x}, ${p.y}) • Phái: ${p.className} Lv.${p.level}`;
+
+    document.getElementById('pmCurXu').value = fmt(p.xu);
+    document.getElementById('pmCurYen').value = fmt(p.yen);
+    document.getElementById('pmCurLuong').value = fmt(p.luong);
+    document.getElementById('pmAddXu').value = 0;
+    document.getElementById('pmAddYen').value = 0;
+    document.getElementById('pmAddLuong').value = 0;
+
+    // Task fields
+    const taskSel = document.getElementById('pmTaskId');
+    taskSel.value = String(p.taskId || 0);
+    onTaskSelectChange(p.taskIndex || 0, p.taskCount || 0);
+    document.getElementById('pmTaskBadge').textContent = `NV #${p.taskId} • Bước ${p.taskIndex}`;
+
+    // Stats fields
+    document.getElementById('pmLevel').value = p.level || 1;
+    document.getElementById('pmClass').value = String(p.classId || 0);
+    document.getElementById('pmPoint').value = p.point || 0;
+    document.getElementById('pmSpoint').value = p.spoint || 0;
+    const pot = p.potential || [15, 5, 5, 5];
+    document.getElementById('pmPot0').value = pot[0] || 5;
+    document.getElementById('pmPot1').value = pot[1] || 5;
+    document.getElementById('pmPot2').value = pot[2] || 5;
+    document.getElementById('pmPot3').value = pot[3] || 5;
+    document.getElementById('pmBagCount').value = p.bagCount || 30;
+    document.getElementById('pmBoxCount').value = p.boxCount || 30;
+
+    document.getElementById('pmTeleportMap').value = String(p.mapId || 22);
+    document.getElementById('pmNewName').value = p.name || '';
+
+    const eqCombined = [
+      ...(p.equiped || []).map(x => ({ ...x, _loc: 'equiped', _tag: 'Đang mặc' })),
+      ...(p.fashion || []).map(x => ({ ...x, _loc: 'fashion', _tag: 'Thời trang' })),
+      ...(p.mount || []).map(x => ({ ...x, _loc: 'mount', _tag: 'Thú cưỡi' }))
+    ];
+    renderItemSlots('pmEquippedList', eqCombined);
+    renderItemSlots('pmBagList', (p.bag || []).map(x => ({ ...x, _loc: 'bag', _tag: 'Ô #' + x.index })));
+    renderItemSlots('pmBoxList', (p.box || []).map(x => ({ ...x, _loc: 'box', _tag: 'Ô #' + x.index })));
+
+    document.getElementById('playerModal').classList.add('show');
+  } catch (e) {
+    toast('Không mở được hồ sơ: ' + e.message, true);
+  }
+}
+
+function reloadCurrentPlayer() {
+  if (CURRENT_PLAYER_ID != null) openPlayer(CURRENT_PLAYER_ID);
+}
+
+function renderItemSlots(containerId, items) {
+  const el = document.getElementById(containerId);
+  if (!items || !items.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px">Trống</div>';
+    return;
+  }
+  el.innerHTML = items.map(it => `
+    <div class="item-slot">
+      <img src="/icon/${it.icon || it.id}" onerror="this.src='/icon/0'">
+      <div class="info">
+        <div class="name">[${it.id}] ${esc(it.name)} ${it.upgrade > 0 ? `<span style="color:var(--yellow)">+${it.upgrade}</span>` : ''}</div>
+        <div class="sub">${esc(it._tag || '')} • SL: ${fmt(it.quantity)}</div>
+      </div>
+      <button class="btn btn-sm btn-danger" title="Xóa món đồ này" onclick="removePlayerItem('${it._loc}', ${it.index})">✕</button>
+    </div>
+  `).join('');
+}
+
+function onTaskSelectChange(defaultIndex = 0, defaultCount = 0) {
+  const tid = Number(document.getElementById('pmTaskId').value || 0);
+  const t = ALL_TASKS.find(x => x.taskId === tid);
+  const idxSel = document.getElementById('pmTaskIndex');
+  const subs = (t && t.subs && t.subs.length) ? t.subs : [{ index: 0, name: 'Hoàn thành nhiệm vụ', maxCount: 1 }];
+  idxSel.innerHTML = subs.map(s =>
+    `<option value="${s.index}" data-max="${s.maxCount || 0}">Bước ${s.index}: ${esc(s.name)} (Chỉ tiêu: ${s.maxCount || 0})</option>`
+  ).join('');
+  idxSel.value = String(Math.min(defaultIndex, subs.length - 1));
+  document.getElementById('pmTaskCount').value = defaultCount;
+}
+
+function onTaskStepChange() {
+  const idxSel = document.getElementById('pmTaskIndex');
+  const opt = idxSel.options[idxSel.selectedIndex];
+  const max = opt ? Number(opt.getAttribute('data-max') || 0) : 0;
+  document.getElementById('pmTaskCount').value = max;
+}
+
+function quickMoney(xu, yen, luong) {
+  document.getElementById('pmAddXu').value = xu;
+  document.getElementById('pmAddYen').value = yen;
+  document.getElementById('pmAddLuong').value = luong;
+  applyPlayerMoney();
+}
+
+async function applyPlayerMoney() {
+  try {
+    const res = await api('player/money', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      xu: Number(document.getElementById('pmAddXu').value || 0),
+      yen: Number(document.getElementById('pmAddYen').value || 0),
+      luong: Number(document.getElementById('pmAddLuong').value || 0)
+    });
+    toast(res.message || 'Đã cập nhật tiền!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function applyPlayerTask(action) {
+  try {
+    const res = await api('player/task', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      action,
+      taskId: Number(document.getElementById('pmTaskId').value || 0),
+      taskIndex: Number(document.getElementById('pmTaskIndex').value || 0),
+      taskCount: Number(document.getElementById('pmTaskCount').value || 0)
+    });
+    toast(res.message || 'Đã cập nhật nhiệm vụ!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function savePlayerStats(learnSkills, up16) {
+  try {
+    const res = await api('player/stats', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      level: Number(document.getElementById('pmLevel').value || 1),
+      classId: Number(document.getElementById('pmClass').value || 0),
+      point: Number(document.getElementById('pmPoint').value || 0),
+      spoint: Number(document.getElementById('pmSpoint').value || 0),
+      pot0: Number(document.getElementById('pmPot0').value || 5),
+      pot1: Number(document.getElementById('pmPot1').value || 5),
+      pot2: Number(document.getElementById('pmPot2').value || 5),
+      pot3: Number(document.getElementById('pmPot3').value || 5),
+      bagCount: Number(document.getElementById('pmBagCount').value || 30),
+      boxCount: Number(document.getElementById('pmBoxCount').value || 30),
+      learnSkills: !!learnSkills,
+      up16: !!up16
+    });
+    toast(res.message || 'Đã lưu chỉ số!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function giveItemToCurrentPlayer() {
+  try {
+    const itemId = Number(document.getElementById('pmGiveId').value || 0);
+    if (!itemId) {
+      toast('Vui lòng nhập hoặc chọn ID vật phẩm!', true);
+      return;
+    }
+    const res = await api('player/give', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      itemId,
+      quantity: Number(document.getElementById('pmGiveQty').value || 1),
+      upgrade: Number(document.getElementById('pmGiveUp').value || 0),
+      sys: Number(document.getElementById('pmGiveSys').value || 0),
+      isLock: document.getElementById('pmGiveLock').value === 'true'
+    });
+    toast(res.message || 'Đã gửi vật phẩm!');
+    reloadCurrentPlayer();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function giveVipSet(setKey) {
+  try {
+    const res = await api('player/giveset', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      set: setKey
+    });
+    toast(res.message || 'Đã gửi bộ trang bị VIP!');
+    reloadCurrentPlayer();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function removePlayerItem(location, index) {
+  try {
+    const res = await api('player/removeitem', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      location,
+      index
+    });
+    toast(res.message || 'Đã xóa vật phẩm!');
+    reloadCurrentPlayer();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function teleportCurrentPlayer() {
+  try {
+    const mapId = Number(document.getElementById('pmTeleportMap').value || 22);
+    const res = await api('player/teleport', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      mapId
+    });
+    toast(res.message || 'Đã dịch chuyển!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function renameCurrentPlayer() {
+  try {
+    const newName = document.getElementById('pmNewName').value.trim();
+    if (!newName) return;
+    const res = await api('player/rename', 'POST', {
+      id: CURRENT_PLAYER_ID,
+      newName
+    });
+    toast(res.message || 'Đã đổi tên!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function kickCurrentPlayer() {
+  try {
+    const res = await api('player/kick', 'POST', { id: CURRENT_PLAYER_ID });
+    toast(res.message || 'Đã kick người chơi!');
+    reloadCurrentPlayer();
+    loadPlayers();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteCurrentPlayer() {
+  if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn nhân vật này không?')) return;
+  try {
+    const res = await api('player/delete', 'POST', { id: CURRENT_PLAYER_ID });
+    toast(res.message || 'Đã xóa nhân vật!');
+    closeModal('playerModal');
+    loadPlayers();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// ==================== BOTS MANAGEMENT ====================
+async function loadBots() {
+  try {
+    const res = await api('bots');
+    ALL_BOTS = res.bots || [];
+    const s = res.summary || {};
+    document.getElementById('bTotal').textContent = fmt(s.total);
+    document.getElementById('bActive').textContent = fmt(s.active);
+    document.getElementById('bDisabled').textContent = fmt(s.disabled);
+    document.getElementById('bWander').textContent = fmt(s.wander);
+    document.getElementById('bFarm').textContent = fmt(s.farm);
+    document.getElementById('bBoss').textContent = fmt(s.boss);
+    document.getElementById('navBotCount').textContent = s.active || 0;
+    renderBots();
+  } catch (e) {
+    toast('Lỗi tải danh sách Bot: ' + e.message, true);
+  }
+}
+
+function getFilteredBots() {
+  const q = document.getElementById('bSearch').value.trim().toLowerCase();
+  const f = document.getElementById('bFilter').value;
+  return ALL_BOTS.filter(b => {
+    if (f === 'active' && !b.online) return false;
+    if (f === 'disabled' && b.online) return false;
+    if (f === 'wander' && b.jobMode !== 'wander' && b.jobMode !== 'auto') return false;
+    if (f === 'farm' && b.jobMode !== 'farm') return false;
+    if (f === 'boss' && b.jobMode !== 'boss') return false;
+    if (q && !String(b.name || '').toLowerCase().includes(q) && !String(b.mapName || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function renderBots() {
+  const list = getFilteredBots();
+  const body = document.getElementById('botsBody');
+  body.innerHTML = list.map(b => `
+    <tr>
+      <td class="mono">#${b.id}</td>
+      <td><strong>${esc(b.name)}</strong></td>
+      <td><span class="badge badge-blue">${esc(b.className)}</span> <strong>Lv.${b.level}</strong></td>
+      <td>
+        ${b.online
+          ? `<span class="badge badge-green">🟢 ${esc(b.activity)}</span>`
+          : `<span class="badge badge-gray">⚪ Đã tắt</span>`}
+      </td>
+      <td>${esc(b.mapName)} <small style="color:var(--muted)">Khu ${b.zoneId || 0}</small></td>
+      <td class="mono" style="font-size:12px">HP: ${fmt(b.hp)}/${fmt(b.maxHp)}</td>
+      <td class="mono">${fmt(b.yen)}</td>
+      <td>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-primary" onclick="openPlayer(${b.id})">⚙️ Hồ sơ</button>
+          <button class="btn btn-sm btn-purple" onclick="randomizeBotLook(${b.id})" title="Đổi cải trang & thú cưỡi VIP">✨ Đồ VIP</button>
+          <button class="btn btn-sm btn-blue" onclick="openAssignJobModal([${b.id}])">🎯 Giao việc</button>
+          <button class="btn btn-sm ${b.online ? 'btn-danger' : 'btn-success'}" onclick="toggleBot(${b.id}, ${!b.online})">
+            ${b.online ? '⏸ Tắt' : '▶ Bật'}
+          </button>
+          <button class="btn btn-sm btn-danger" onclick="deleteBot(${b.id})">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Chưa có Bot nào — hãy bấm Tạo hàng loạt Bot ở khung phía trên!</td></tr>';
+}
+
+async function createBots() {
+  try {
+    const count = Number(document.getElementById('botCount').value || 10);
+    const name = document.getElementById('botCustomName').value.trim();
+    const classId = Number(document.getElementById('botClassId').value || 0);
+    const level = Number(document.getElementById('botLevel').value || 0);
+    const mapId = Number(document.getElementById('botMapId').value || -1);
+    const job = document.getElementById('botJob').value;
+    const vipLook = document.getElementById('botVipLook').value === 'true';
+
+    toast(`Đang tạo và thả ${count} Bot vào Server...`);
+    const res = await api('bot/create', 'POST', { count, name, classId, level, mapId, job, vipLook });
+    toast(res.message || 'Đã tạo Bot thành công!');
+    loadBots();
+    loadDashboard();
+  } catch (e) {
+    toast('Lỗi tạo Bot: ' + e.message, true);
+  }
+}
+
+async function quickSpawnBots(count) {
+  document.getElementById('botCount').value = count;
+  await createBots();
+}
+
+async function toggleBot(id, enable) {
+  try {
+    const res = await api('bot/toggle', 'POST', { id, enable });
+    toast(res.message || 'Đã cập nhật trạng thái Bot!');
+    loadBots();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function randomizeBotLook(id) {
+  try {
+    const res = await api('bot/look', 'POST', { id });
+    toast(res.message || 'Đã đổi cải trang & thú cưỡi VIP!');
+    loadBots();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function randomizeAllBotsLook() {
+  try {
+    const res = await api('bot/look', 'POST', { id: 0 });
+    toast(res.message || 'Đã làm mới ngoại hình toàn bộ Bot!');
+    loadBots();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function openAssignJobModal(ids) {
+  if (Array.isArray(ids) && ids.length) {
+    BOT_JOB_TARGET_IDS = ids;
+    document.getElementById('bjTitle').textContent = `🎯 Giao Việc & Đổi Map Cho Bot #${ids[0]}`;
+  } else {
+    BOT_JOB_TARGET_IDS = getFilteredBots().map(b => b.id);
+    document.getElementById('bjTitle').textContent = `🎯 Giao Việc & Đổi Map Cho ${BOT_JOB_TARGET_IDS.length} Bot Đang Lọc`;
+  }
+  document.getElementById('botJobModal').classList.add('show');
+}
+
+async function submitBotJob() {
+  try {
+    const job = document.getElementById('bjJob').value;
+    const mapId = Number(document.getElementById('bjMapId').value || -1);
+    const res = await api('bot/job', 'POST', {
+      ids: BOT_JOB_TARGET_IDS,
+      job,
+      mapId
+    });
+    toast(res.message || 'Đã giao việc cho Bot!');
+    closeModal('botJobModal');
+    loadBots();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function allBots(action) {
+  try {
+    const res = await api('bot/all', 'POST', { action });
+    toast(res.message || 'Đã thực hiện!');
+    loadBots();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteBot(id) {
+  try {
+    const res = await api('bot/delete', 'POST', { id, deleteCharacter: true });
+    toast(res.message || 'Đã xóa Bot!');
+    loadBots();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteAllBotsConfirm() {
+  if (!confirm('Xóa toàn bộ Bot khỏi Server?')) return;
+  try {
+    const res = await api('bot/deleteall', 'POST', {});
+    toast(res.message || 'Đã xóa toàn bộ Bot!');
+    loadBots();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// ==================== ITEMS CATALOG & PICKER ====================
+function scheduleLoadItems() {
+  clearTimeout(searchTimers.items);
+  searchTimers.items = setTimeout(loadItems, 250);
+}
+
+async function loadItems() {
+  try {
+    const q = encodeURIComponent(document.getElementById('iSearch').value.trim());
+    const type = document.getElementById('iType').value;
+    const res = await api(`items?q=${q}&type=${type}&limit=250`);
+    const body = document.getElementById('itemsBody');
+    body.innerHTML = (res.items || []).map(it => `
+      <tr>
+        <td><img src="/icon/${it.icon || it.id}" style="width:32px;height:32px;object-fit:contain" onerror="this.src='/icon/0'"></td>
+        <td class="mono"><strong>#${it.id}</strong></td>
+        <td><strong>${esc(it.name)}</strong></td>
+        <td><span class="badge badge-blue">Type ${it.type}</span></td>
+        <td>${it.gender === 0 ? 'Nữ' : it.gender === 1 ? 'Nam' : 'Chung'}</td>
+        <td>Lv.${it.level}</td>
+        <td style="color:var(--muted);font-size:12px">${esc(it.description)}</td>
+        <td>
+          <button class="btn btn-sm btn-primary" onclick="promptSendItem(${it.id}, '${esc(it.name)}')">🎁 Gửi cho người chơi</button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Không tìm thấy vật phẩm</td></tr>';
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function promptSendItem(itemId, itemName) {
+  const target = prompt(`Nhập tên hoặc ID nhân vật muốn nhận [${itemId}] ${itemName}:`);
+  if (!target) return;
+  try {
+    const pRes = await api('players?q=' + encodeURIComponent(target));
+    const found = (pRes.players || [])[0];
+    if (!found) {
+      toast('Không tìm thấy nhân vật: ' + target, true);
+      return;
+    }
+    const res = await api('player/give', 'POST', {
+      id: found.id,
+      itemId,
+      quantity: 1,
+      upgrade: 0
+    });
+    toast(res.message || 'Đã gửi vật phẩm!');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function openItemPicker(targetInputId) {
+  ITEM_PICKER_TARGET = targetInputId;
+  document.getElementById('itemPickerModal').classList.add('show');
+  searchItemPicker();
+}
+
+async function searchItemPicker() {
+  try {
+    const q = encodeURIComponent(document.getElementById('ipSearch').value.trim());
+    const type = document.getElementById('ipType').value;
+    const res = await api(`items?q=${q}&type=${type}&limit=150`);
+    const box = document.getElementById('ipList');
+    box.innerHTML = (res.items || []).map(it => `
+      <div class="item-slot" style="cursor:pointer" onclick="selectPickedItem(${it.id})">
+        <img src="/icon/${it.icon || it.id}" onerror="this.src='/icon/0'">
+        <div class="info">
+          <div class="name">[${it.id}] ${esc(it.name)}</div>
+          <div class="sub">Lv.${it.level} • Type ${it.type}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function selectPickedItem(id) {
+  if (ITEM_PICKER_TARGET) {
+    document.getElementById(ITEM_PICKER_TARGET).value = id;
+  }
+  closeModal('itemPickerModal');
+}
+
+// ==================== ACCOUNTS ====================
+function scheduleLoadAccounts() {
+  clearTimeout(searchTimers.accounts);
+  searchTimers.accounts = setTimeout(loadAccounts, 250);
+}
+
+async function loadAccounts() {
+  try {
+    const q = encodeURIComponent(document.getElementById('aSearch').value.trim());
+    const res = await api(`accounts?q=${q}`);
+    const body = document.getElementById('accountsBody');
+    body.innerHTML = (res.accounts || []).map(a => `
+      <tr>
+        <td class="mono">#${a.id}</td>
+        <td><strong>${esc(a.username)}</strong></td>
+        <td class="mono">${esc(a.password)}</td>
+        <td>${esc(a.charNames || 'Chưa tạo NV')}</td>
+        <td class="mono" style="color:var(--blue)">${fmt(a.luong)}</td>
+        <td class="mono">${fmt(a.tongnap)}</td>
+        <td>${a.role === 1 ? '<span class="badge badge-orange">Admin</span>' : '<span class="badge badge-gray">User</span>'}</td>
+        <td>${a.ban ? '<span class="badge badge-red">Đã khóa</span>' : '<span class="badge badge-green">Hoạt động</span>'}</td>
+        <td>
+          <div style="display:flex;gap:5px">
+            <button class="btn btn-sm" onclick="fillAccountForm('${esc(a.username)}','${esc(a.password)}',${a.luong},${a.tongnap},${a.role},${a.ban})">✏️ Sửa</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteAccount(${a.id})">🗑 Xóa</button>
+          </div>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Không có tài khoản</td></tr>';
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function fillAccountForm(u, p, luong, nap, role, ban) {
+  document.getElementById('accUser').value = u;
+  document.getElementById('accPass').value = p;
+  document.getElementById('accLuong').value = luong;
+  document.getElementById('accNap').value = nap;
+  document.getElementById('accRole').value = ban ? 'ban' : (role === 1 ? 'admin' : 'user');
+}
+
+async function saveQuickAccount() {
+  try {
+    const username = document.getElementById('accUser').value.trim();
+    const password = document.getElementById('accPass').value.trim();
+    const luong = Number(document.getElementById('accLuong').value || 0);
+    const tongnap = Number(document.getElementById('accNap').value || 0);
+    const roleMode = document.getElementById('accRole').value;
+    const res = await api('account/save', 'POST', {
+      username,
+      password,
+      luong,
+      tongnap,
+      role: roleMode === 'admin' ? 1 : 0,
+      ban: roleMode === 'ban' ? 1 : 0,
+      activated: 1
+    });
+    toast(res.message || 'Đã lưu tài khoản!');
+    loadAccounts();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteAccount(id) {
+  if (!confirm('Xóa tài khoản này?')) return;
+  try {
+    const res = await api('account/delete', 'POST', { id });
+    toast(res.message || 'Đã xóa!');
+    loadAccounts();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// ==================== GIFTCODES ====================
+async function loadGiftcodes() {
+  try {
+    const res = await api('giftcodes');
+    const body = document.getElementById('giftcodesBody');
+    body.innerHTML = (res.giftcodes || []).map(g => `
+      <tr>
+        <td class="mono">#${g.id}</td>
+        <td><strong class="mono" style="color:var(--yellow)">${esc(g.code)}</strong></td>
+        <td class="mono">${fmt(g.xu)}</td>
+        <td class="mono">${fmt(g.yen)}</td>
+        <td class="mono">${fmt(g.gold)}</td>
+        <td class="mono" style="font-size:11.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc(g.items)}</td>
+        <td style="font-size:12px;color:var(--muted)">${esc(g.createdAt || '')}</td>
+        <td>
+          <button class="btn btn-sm btn-danger" onclick="deleteGiftcode(${g.id})">🗑 Xóa</button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Chưa có mã Giftcode nào</td></tr>';
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function addGiftcodeItem() {
+  const id = Number(document.getElementById('gcPickItemId').value || 0);
+  const qty = Number(document.getElementById('gcPickItemQty').value || 1);
+  if (!id) {
+    toast('Hãy chọn hoặc nhập ID vật phẩm!', true);
+    return;
+  }
+  let arr = [];
+  try { arr = JSON.parse(document.getElementById('gcItems').value || '[]'); } catch (_) { arr = []; }
+  arr.push({ id, quantity: qty, isLock: false, upgrade: 0, sys: 0, options: [] });
+  document.getElementById('gcItems').value = JSON.stringify(arr);
+  toast(`Đã thêm Item #${id} (x${qty}) vào Giftcode!`);
+}
+
+async function saveGiftcode() {
+  try {
+    const res = await api('giftcode/save', 'POST', {
+      code: document.getElementById('gcCode').value.trim(),
+      xu: Number(document.getElementById('gcXu').value || 0),
+      yen: Number(document.getElementById('gcYen').value || 0),
+      gold: Number(document.getElementById('gcGold').value || 0),
+      items: document.getElementById('gcItems').value.trim() || '[]'
+    });
+    toast(res.message || 'Đã lưu Giftcode!');
+    loadGiftcodes();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function deleteGiftcode(id) {
+  try {
+    const res = await api('giftcode/delete', 'POST', { id });
+    toast(res.message || 'Đã xóa Giftcode!');
+    loadGiftcodes();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// ==================== NOTIFY, EXP & GIFT ALL ====================
+async function sendBroadcast() {
+  try {
+    const message = document.getElementById('notifyMsg').value.trim();
+    if (!message) {
+      toast('Vui lòng nhập nội dung thông báo!', true);
+      return;
+    }
+    const res = await api('notify', 'POST', { message });
+    toast(res.message || 'Đã phát thông báo!');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function openQuickNotify() {
+  const message = prompt('Nhập thông báo phát toàn Server:');
+  if (!message) return;
+  try {
+    const res = await api('notify', 'POST', { message });
+    toast(res.message || 'Đã phát thông báo!');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function openExpModal() {
+  const rate = prompt('Nhập tỉ lệ EXP mới cho Server (VD: 10, 50, 100):', '20');
+  if (!rate) return;
+  try {
+    const res = await api('notify', 'POST', { expRate: Number(rate) });
+    toast(res.message || 'Đã đổi EXP!');
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function applyExpRate() {
+  try {
+    const expRate = Number(document.getElementById('serverExpInput').value || 10);
+    const res = await api('notify', 'POST', { expRate });
+    toast(res.message || 'Đã cập nhật EXP!');
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function sendGiftAll() {
+  try {
+    const res = await api('giftall', 'POST', {
+      itemId: Number(document.getElementById('gaItemId').value || 0),
+      quantity: Number(document.getElementById('gaQty').value || 1),
+      upgrade: Number(document.getElementById('gaUpgrade').value || 0),
+      xu: Number(document.getElementById('gaXu').value || 0),
+      yen: Number(document.getElementById('gaYen').value || 0),
+      luong: Number(document.getElementById('gaLuong').value || 0),
+      message: document.getElementById('gaMessage').value.trim()
+    });
+    toast(res.message || 'Đã phát quà toàn Server!');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function saveAllPlayers() {
+  try {
+    const res = await api('saveall', 'POST', {});
+    toast(res.message || 'Đã lưu toàn bộ dữ liệu!');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    document.getElementById('globalPlayerSearch').focus();
+  }
+});
+
+(async function boot() {
+  if (localStorage.getItem('nso_panel_theme') === 'light') {
+    document.body.classList.add('light-mode');
+    document.getElementById('themeBtn').textContent = '☀️ Giao diện';
+  }
+  await initMetadata();
+  await loadDashboard();
+  setInterval(() => {
+    const active = document.querySelector('.nav-btn.active');
+    if (active && active.getAttribute('data-tab') === 'dashboard') {
+      loadDashboard();
+    }
+  }, 8000);
+})();
+</script>
+</body>
+</html>
